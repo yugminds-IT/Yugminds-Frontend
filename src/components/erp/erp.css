@@ -1,0 +1,93 @@
+/* Business ERP pages — on top of portal.css (sd- tokens). Prefix: erp- */
+.erp-hero { grid-template-columns: minmax(0, 1fr); }
+.erp-hero h1 { font-size: clamp(1.75rem, 3vw, 2.5rem); }
+
+.erp-tabs { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding: 0.3rem; border: 1.5px solid var(--sd-line); border-radius: 999px; background: var(--sd-paper); }
+.erp-tabs::-webkit-scrollbar { display: none; }
+.erp-tabs a, .erp-tabs button { flex: none; border: 0; background: transparent; cursor: pointer; padding: 0.5rem 1rem; border-radius: 999px; color: var(--sd-ink-soft); font: 600 0.95rem/1.2 var(--sd-body); text-decoration: none; white-space: nowrap; transition: background-color 0.18s ease, color 0.18s ease; }
+.erp-tabs a[aria-current="page"], .erp-tabs button[aria-current="page"] { background: var(--sd-ink); color: var(--sd-paper); }
+@media (hover: hover) { .erp-tabs a:not([aria-current="page"]):hover, .erp-tabs button:not([aria-current="page"]):hover { background: var(--sd-wash); color: var(--sd-ink); } }
+
+.erp-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.erp-bar .sd-field { width: auto; flex: 0 1 14rem; min-width: 0; padding-block: 0.55rem; }
+.erp-bar .sd-search { flex: 1 1 14rem; }
+.erp-bar .erp-spacer { flex: 1; }
+
+.erp-table-wrap { overflow-x: auto; margin-inline: calc(-1 * clamp(1.1rem, 2vw, 1.6rem)); padding-inline: clamp(1.1rem, 2vw, 1.6rem); }
+.erp-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.erp-table th { text-align: left; padding: 0.55rem 0.75rem; border-bottom: 1.5px solid var(--sd-line); color: var(--sd-ink-soft); font: 600 0.85rem/1.3 var(--sd-body); white-space: nowrap; }
+.erp-table td { padding: 0.7rem 0.75rem; border-bottom: 1.5px solid var(--sd-line); vertical-align: top; }
+.erp-table tr:last-child td { border-bottom: 0; }
+.erp-table .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.erp-table a { color: var(--sd-blue-deep); font-weight: 600; text-decoration: none; }
+.erp-table a:hover { text-decoration: underline; }
+.erp-table small, .erp-muted { color: var(--sd-ink-soft); font-size: 0.85rem; }
+.erp-table tr[data-off="true"] td { opacity: 0.55; }
+.erp-table tr[data-reversed="true"] td { text-decoration: line-through; text-decoration-color: var(--sd-ink-soft); }
+
+.erp-pill { display: inline-block; padding: 0.05rem 0.6rem; border-radius: 999px; font: 700 0.75rem/1.6 var(--sd-body); background: var(--sd-wash); color: var(--sd-ink-soft); white-space: nowrap; }
+.erp-pill[data-tone="in"] { background: rgb(37 99 235 / 0.12); color: var(--sd-blue-deep); }
+.erp-pill[data-tone="out"] { background: rgb(251 191 36 / 0.3); color: var(--sd-ink); }
+.erp-pill[data-tone="bad"] { background: rgb(194 50 31 / 0.12); color: var(--sd-late); }
+
+.erp-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1rem; }
+.erp-form .erp-wide { grid-column: 1 / -1; }
+.erp-form .sd-field-wrap > label { display: grid; gap: 0.35rem; }
+.erp-lbl { display: grid; gap: 0.35rem; }
+.erp-pdf { display: block; width: 100%; height: min(64vh, 38rem); border: 0; border-radius: 0.75rem; background: #fff; }
+.erp-hint { color: var(--sd-ink-soft); font-size: 0.82rem; }
+.erp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: clamp(1rem, 2vw, 1.5rem); align-items: start; }
+.erp-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.45rem 1rem; font-size: 0.95rem; }
+.erp-dl dt { color: var(--sd-ink-soft); }
+.erp-dl dd { overflow-wrap: anywhere; }
+.erp-row-acts { display: flex; gap: 0.4rem; justify-content: flex-end; }
+.erp-row-acts .sd-btn { min-height: 2.1rem; padding-inline: 0.8rem; font-size: 0.88rem; }
+
+@media (max-width: 640px) {
+  .erp-form { grid-template-columns: minmax(0, 1fr); }
+  .erp-bar .sd-field, .erp-bar .sd-search { flex: 1 1 100%; width: 100%; }
+}
+
+/* Sales document editor */
+.erp-line { display: grid; gap: 0.75rem; padding: 1rem; border: 1.5px solid var(--sd-line); border-radius: 1rem; background: var(--sd-wash); }
+.erp-line-nums { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; }
+.erp-line-nums .sd-field-wrap > label { display: grid; gap: 0.3rem; font-size: 0.85rem; }
+.erp-line-nums .sd-field { padding: 0.5rem 0.7rem; }
+.erp-totals { display: grid; grid-template-columns: max-content auto; gap: 0.35rem 1.5rem; justify-content: end; font-variant-numeric: tabular-nums; }
+.erp-totals dt { color: var(--sd-ink-soft); text-align: right; }
+.erp-totals dd { text-align: right; }
+.erp-totals .erp-grand { font: 800 1.35rem/1.2 var(--sd-display); color: var(--sd-ink); }
+@media (max-width: 640px) { .erp-line-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.erp-check { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.erp-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--sd-ink); }
+.erp-seg { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+/* Rupee totals are longer than the counts the shared ledger was sized for. */
+.erp .sd-ledger .sd-n { font-size: clamp(1.3rem, 2.6vw, 2.25rem); overflow-wrap: anywhere; }
+
+
+/* ── Standalone workspace: covers the admin shell, keeps its session and URLs ── */
+.erp-app { position: fixed; inset: var(--sd-banner-top, 0px) 0 var(--sd-banner-bottom, 0px) 0; z-index: 51; display: flex; background: var(--sd-wash); font-family: var(--sd-body); color: var(--sd-ink); }
+.erp-side { flex: none; width: 15.5rem; display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 0.75rem 1rem; background: var(--sd-navy); color: var(--sd-navy-soft); overflow-y: auto; }
+.erp-side nav { display: grid; gap: 1rem; }
+.erp-brand { display: grid; gap: 0.1rem; padding: 0 0.6rem; }
+.erp-brand a { color: var(--sd-paper); font: 800 1.3rem/1.1 var(--sd-display); letter-spacing: -0.02em; text-decoration: none; }
+.erp-brand span { font-size: 0.85rem; text-transform: capitalize; }
+.erp-group { display: grid; gap: 0.1rem; }
+.erp-group b { padding: 0 0.6rem 0.25rem; color: var(--sd-navy-soft); font: 600 0.82rem/1.3 var(--sd-body); opacity: 0.7; }
+.erp-side a { position: relative; display: block; padding: 0.55rem 0.7rem; border-radius: 0.75rem; color: var(--sd-navy-soft); font: 500 0.97rem/1.2 var(--sd-body); text-decoration: none; transition: background-color 0.18s ease, color 0.18s ease; }
+.erp-side .erp-group a[aria-current="page"] { background: rgb(255 255 255 / 0.1); color: var(--sd-paper); font-weight: 700; }
+.erp-side .erp-group a[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 0.6rem; bottom: 0.6rem; width: 3px; border-radius: 3px; background: var(--sd-amber); }
+.erp-side a:focus-visible { outline: 2px solid var(--sd-amber); outline-offset: 2px; }
+.erp-exit { margin-top: auto; border: 1.5px solid var(--sd-navy-line); text-align: center; }
+@media (hover: hover) { .erp-side a:hover { background: rgb(255 255 255 / 0.07); color: var(--sd-paper); } }
+.erp-main { flex: 1; min-width: 0; overflow-y: auto; }
+@media (max-width: 767px) {
+  .erp-app { flex-direction: column; }
+  .erp-side { width: auto; flex-direction: row; align-items: center; gap: 0.5rem; padding: 0.6rem 0.75rem; overflow: visible; }
+  .erp-brand { flex: none; padding: 0; }
+  .erp-brand span, .erp-group b, .erp-exit { display: none; }
+  .erp-side nav { display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+  .erp-group { display: flex; gap: 0.25rem; }
+  .erp-side a { flex: none; white-space: nowrap; }
+  .erp-side .erp-group a[aria-current="page"]::before { display: none; }
+}
