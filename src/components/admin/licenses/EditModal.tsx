@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import Modal from "../../portal/Modal";
 import { requestClose } from "@/hooks/useUnsavedCloseGuard";
 import { cleanMachineId, type LicenseItem } from "./utils";
+import { NumberField } from '@/components/ui/number-field'
 
 export interface EditValues { systemLabel: string; notes: string; isActive: boolean; machineId: string; durationDays: number; startDate: string }
 
@@ -78,7 +79,7 @@ export default function EditModal({
             </div>
             <div className="sd-field-wrap">
               <label htmlFor="lc-e-days">Days valid</label>
-              <input id="lc-e-days" type="number" min={1} max={20000} className="sd-field" value={v.durationDays} onChange={(e) => set({ durationDays: Number(e.target.value) })} />
+              <NumberField id="lc-e-days" min={1} max={20000} className="sd-field" value={v.durationDays} onChange={(n) => set({ durationDays: n })} />
             </div>
           </div>
           <div className="sd-field-wrap" style={{ maxWidth: "16rem" }}>

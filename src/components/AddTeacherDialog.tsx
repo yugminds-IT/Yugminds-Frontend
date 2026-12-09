@@ -51,6 +51,7 @@ import { useAdminSchools } from "../hooks/useAdminSchools";
 import { toast } from "./ui/toast";
 import { isAxiosError } from "axios";
 import { requestClose, useDirtySnapshot } from "@/hooks/useUnsavedCloseGuard";
+import { NumberField } from '@/components/ui/number-field'
 
 function todayStr(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -637,13 +638,13 @@ export default function AddTeacherDialog({ isOpen, onClose, onSuccess }: AddTeac
               <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="experience_years">Experience (Years)</Label>
-                <Input
+                <NumberField
+                  as={Input}
                   id="experience_years"
-                  type="number"
                   value={formData.experience_years}
-                    onChange={(e) => handleInputChange('experience_years', parseInt(e.target.value) || 0)}
+                    onChange={(n) => handleInputChange('experience_years', n)}
                     placeholder="Enter years of experience"
-                    min="0"
+                    min={0}
                 />
               </div>
 
@@ -1038,12 +1039,12 @@ export default function AddTeacherDialog({ isOpen, onClose, onSuccess }: AddTeac
                     </div>
                     <div className="max-w-xs">
                       <Label htmlFor={`max_students_${assignment.school_id}`}>Max Students per Session</Label>
-                      <Input
+                      <NumberField
+                        as={Input}
                         id={`max_students_${assignment.school_id}`}
-                        type="number"
                         value={assignment.max_students_per_session}
-                        onChange={(e) => handleAssignmentChange(assignment.school_id, 'max_students_per_session', parseInt(e.target.value) || 30)}
-                        min="1"
+                        onChange={(n) => handleAssignmentChange(assignment.school_id, 'max_students_per_session', n)}
+                        min={1}
                       />
                     </div>
                   </CardContent>

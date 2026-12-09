@@ -53,6 +53,7 @@ import { loadFormData, clearFormData } from "../lib/form-persistence";
 import { adminApi } from "../lib/api/admin.api";
 import { toast } from "./ui/toast";
 import { requestClose, useDirtySnapshot } from "@/hooks/useUnsavedCloseGuard";
+import { NumberField } from '@/components/ui/number-field'
 
 interface AddSchoolDialogProps {
   isOpen: boolean;
@@ -753,13 +754,13 @@ export default function AddSchoolDialog({ isOpen, onClose, onSuccess, editingSch
                       <Label htmlFor="established_year" className="text-sm font-medium">
                         Established Year
                       </Label>
-                      <Input
+                      <NumberField
+                        as={Input}
                         id="established_year"
-                        type="number"
                         value={formData.established_year}
-                        onChange={(e) => handleInputChange('established_year', parseInt(e.target.value) || new Date().getFullYear())}
+                        onChange={(n) => handleInputChange('established_year', n)}
                         placeholder="2024"
-                        min="1900"
+                        min={1900}
                         max={new Date().getFullYear()}
                       />
                     </div>
@@ -1063,13 +1064,13 @@ export default function AddSchoolDialog({ isOpen, onClose, onSuccess, editingSch
                       <Label htmlFor="total_students_estimate" className="text-sm font-medium">
                         Total Students (Estimate)
                       </Label>
-                      <Input
+                      <NumberField
+                        as={Input}
                         id="total_students_estimate"
-                        type="number"
                         value={formData.total_students_estimate}
-                        onChange={(e) => handleInputChange('total_students_estimate', parseInt(e.target.value) || 0)}
+                        onChange={(n) => handleInputChange('total_students_estimate', n)}
                         placeholder="100"
-                        min="0"
+                        min={0}
                       />
                     </div>
 
@@ -1077,13 +1078,13 @@ export default function AddSchoolDialog({ isOpen, onClose, onSuccess, editingSch
                       <Label htmlFor="total_teachers_estimate" className="text-sm font-medium">
                         Total Teachers (Estimate)
                       </Label>
-                      <Input
+                      <NumberField
+                        as={Input}
                         id="total_teachers_estimate"
-                        type="number"
                         value={formData.total_teachers_estimate}
-                        onChange={(e) => handleInputChange('total_teachers_estimate', parseInt(e.target.value) || 0)}
+                        onChange={(n) => handleInputChange('total_teachers_estimate', n)}
                         placeholder="10"
-                        min="0"
+                        min={0}
                       />
                     </div>
                   </div>
@@ -1171,15 +1172,12 @@ export default function AddSchoolDialog({ isOpen, onClose, onSuccess, editingSch
                                     Section{count !== 1 ? 's' : ''}: {letters}
                                   </p>
                                 </div>
-                                <Input
-                                  type="number"
-                                  min="1"
-                                  max="26"
+                                <NumberField
+                                  as={Input}
+                                  min={1}
+                                  max={26}
                                   value={count}
-                                  onChange={(e) => {
-                                    const value = parseInt(e.target.value, 10);
-                                    updateSectionsForGrade(grade, isNaN(value) ? 1 : value);
-                                  }}
+                                  onChange={(n) => updateSectionsForGrade(grade, n)}
                                   className="w-20"
                                 />
                                 <Button

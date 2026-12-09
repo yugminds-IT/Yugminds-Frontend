@@ -1,57 +1,39 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CalendarOff, ChevronRight, KeyRound, MessageSquare, School, type LucideIcon } from "lucide-react";
 import Droid from "../portal/Droid";
-import { ChipGroup, ago, initialsOf } from "../portal/notifications";
-import { SegmentBar } from "../teacher/analytics/Charts";
+import { initialsOf } from "../portal/notifications";
 import type { NeedsAttentionItem } from "./NeedsAttentionPanel";
-import type { AdminDashboardStats, QuickPreviewGroup, TeacherPerformance } from "../../hooks/useAdminDashboard";
-import { GROWTH_LABEL } from "./overview/GrowthRun";
-import "../teacher/analytics/analytics.css"; // segmented bar
+import { useSchoolPulse, useTeacherReportStatus, type ReportStatusTeacher, type SchoolPulseRow } from "../../hooks/useAdminDashboard";
 import "./overview/overview.css";
 
 const TODO_ICON: Record<string, LucideIcon> = { leaves: CalendarOff, "password-resets": KeyRound, "contact-submissions": MessageSquare, "inactive-schools": School };
-const KIND_HREF = { schools: "/lms/admin/schools", teachers: "/lms/admin/teachers", students: "/lms/admin/students", courses: "/lms/admin/courses" } as const;
-type Kind = keyof typeof KIND_HREF;
-type Filter = "all" | Kind;
+const STATUS_LABEL = { submitted: "Sent", missing: "Not sent", off: "Day off" } as const;
+const CELL_LABEL = { submitted: "report sent", missing: "no report", off: "not a working day" } as const;
+/** "Last sent 8 Dec" from the register, or a note that nothing came this month. */
+const lastSent = (t: ReportStatusTeacher, date: string) => {
+  const i = t.register.lastIndexOf("submitted");
+  if (i < 0) return "No report yet this month";
+  return `Last sent ${i + 1} ${new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" })}`;
+};
+const schoolLine = (s: string[]) => (s.length > 1 ? `${s[0]} and ${s.length - 1} more` : s[0] ?? "");
+const pct = (a: number, b: number) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
+const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const quietReason = (s: SchoolPulseRow) => (s.reports === 0 ? "No teacher reports this week" : "Under a quarter of students active");
 
-const SHOWN = 8;
-const whole = (n: number) => (Number.isFinite(n) ? Math.round(n) : 0);
-
-/** Everything on the Overview tab that is not the hero: what needs the admin, how the platform is doing, what was added lately. */
+/** Everything on the Overview tab that is not the hero: what needs the admin, which schools are quiet, who sent today's teacher report. */
 export default function AdminOverviewTab({
-  stats,
-  previews,
   todos,
-  teacherPerformance,
-  now,
 }: {
-  stats: AdminDashboardStats;
-  previews: QuickPreviewGroup[];
   todos: NeedsAttentionItem[];
-  teacherPerformance?: TeacherPerformance;
-  now: number;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  const reportQ = useTeacherReportStatus();
+  const rs = reportQ.data;
+  const notSent = rs ? rs.teachers.filter((t) => t.status === "missing") : [];
 
-  const added = previews
-    .flatMap((g) => g.data.filter((d) => d.created_at).map((d) => ({
-      key: `${g.id}-${d.id ?? d.name ?? d.title}-${d.created_at}`,
-      kind: g.id as Kind,
-      name: d.name || d.full_name || d.title || "Unnamed",
-      sub: d.email || (d.status ? d.status : ""),
-      at: d.created_at,
-    })))
-    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-  const visible = (filter === "all" ? added : added.filter((a) => a.kind === filter)).slice(0, SHOWN);
-
-  const health = whole(stats.systemHealth);
-  const attendance = whole(stats.avgAttendance);
-  const completion = whole(stats.completionRate);
-  const perf = teacherPerformance;
-  const perfTotal = perf ? perf.excellent + perf.good + perf.average + perf.needsImprovement : 0;
+  const pulseQ = useSchoolPulse();
+  const sp = pulseQ.data;
 
   return (
     <div className="so-grid">
@@ -85,91 +67,131 @@ export default function AdminOverviewTab({
           )}
         </section>
 
-        <section className="sd-panel" aria-labelledby="ao-status">
-          <div className="sd-panel-head"><div><h2 id="ao-status">How the platform is doing</h2><p>Right now, across every school</p></div></div>
-          <ul className="ao-stats">
-            {health > 0 && (
-              <li>
-                <span><b>Requests that worked</b><small>Share of recent requests with no server error. It starts again when the server restarts.</small></span>
-                <span className="ao-val" data-hot={health < 70}>{health}%</span>
-                <span className="sd-meter" data-t={health < 70 ? "low" : undefined}><i style={{ "--p": `${Math.min(100, health)}%` } as React.CSSProperties} /></span>
-              </li>
-            )}
-            {attendance > 0 && (
-              <li>
-                <span><b>Teacher attendance</b><small>Average this month</small></span>
-                <span className="ao-val">{attendance}%</span>
-                <span className="sd-meter" data-t={attendance < 75 ? "low" : undefined}><i style={{ "--p": `${Math.min(100, attendance)}%` } as React.CSSProperties} /></span>
-              </li>
-            )}
-            {completion > 0 && (
-              <li>
-                <span><b>Lesson progress</b><small>Average progress across lesson activity in the last 30 days</small></span>
-                <span className="ao-val">{completion}%</span>
-                <span className="sd-meter"><i style={{ "--p": `${Math.min(100, completion)}%` } as React.CSSProperties} /></span>
-              </li>
-            )}
-            <li>
-              <span><b>People on the platform</b><small>Teachers and students with an active account</small></span>
-              <span className="ao-val">{whole(stats.activeUsers).toLocaleString("en-IN")}</span>
-            </li>
-            <li>
-              <Link href="/lms/admin/teachers?tab=leaves" className="ao-link">
-                <span><b>Leave requests waiting</b><small>{stats.pendingEmergencyLeaves ? `${stats.pendingEmergencyLeaves} marked emergency` : "From teachers across your schools"}</small></span>
-                <span className="ao-val" data-hot={whole(stats.pendingLeaves) > 0}>{whole(stats.pendingLeaves)}</span>
-              </Link>
-            </li>
-            <li>
-              <Link href="/lms/admin/password-reset-requests" className="ao-link">
-                <span><b>Password resets waiting</b><small>Someone may be locked out</small></span>
-                <span className="ao-val" data-hot={whole(stats.pendingPasswordResets) > 0}>{whole(stats.pendingPasswordResets)}</span>
-              </Link>
-            </li>
-          </ul>
-          {perf && perfTotal > 0 && (
-            <div className="ao-perf">
-              <h3>Teacher performance</h3>
-              <SegmentBar
-                parts={[
-                  { label: "Excellent", value: perf.excellent, tone: "ink" },
-                  { label: "Good", value: perf.good, tone: "blue" },
-                  { label: "Average", value: perf.average, tone: "amber" },
-                  { label: "Needs help", value: perf.needsImprovement, tone: "red" },
-                ]}
-                empty="No teacher ratings yet."
-              />
-            </div>
+        <section className="sd-panel" aria-labelledby="ao-pulse">
+          <div className="sd-panel-head">
+            <div><h2 id="ao-pulse">Schools this week</h2><p>Last 7 days, quietest first</p></div>
+            <Link href="/lms/admin/schools" className="sd-link">All schools</Link>
+          </div>
+          {pulseQ.isLoading ? (
+            <div className="sd-empty"><p>Loading school activity…</p></div>
+          ) : pulseQ.isError || !sp ? (
+            <div className="sd-empty"><b>School activity didn&apos;t load</b><p>Refresh the page to try again.</p></div>
+          ) : sp.schools.length === 0 ? (
+            <div className="sd-empty"><b>No active schools</b><p>Add a school and its activity shows up here.</p></div>
+          ) : (
+            <>
+              <div className="ao-rep-today">
+                <p className="ao-rep-big">
+                  <b>{sp.active.toLocaleString("en-IN")}</b>{` of ${sp.students.toLocaleString("en-IN")} students were active`}
+                </p>
+                <p className="ao-rep-note">
+                  {sp.active === 0 && sp.last_student_activity
+                    ? `No student has signed in, moved through a lesson or handed in work since ${shortDate(sp.last_student_activity.slice(0, 10))}.`
+                    : "Active means they signed in, moved through a lesson or handed in work."}{" "}
+                  {sp.quiet === 0 ? "No school looks quiet." : `${sp.quiet} ${sp.quiet === 1 ? "school looks" : "schools look"} quiet.`}
+                </p>
+              </div>
+              <ul className="ao-pulse">
+                {sp.schools.map((s) => (
+                  <li key={s.id} data-quiet={s.quiet || undefined} data-empty={s.students === 0 || undefined}>
+                    <div className="ao-pulse-top">
+                      <b>{s.name}</b>
+                      {s.students > 0 && <span className="ao-pulse-num">{s.active}<small>/{s.students} students</small></span>}
+                    </div>
+                    {s.students > 0 && (
+                      <span className="sd-meter" data-t={s.quiet ? "low" : undefined}>
+                        <i style={{ "--p": `${pct(s.active, s.students)}%` } as React.CSSProperties} />
+                      </span>
+                    )}
+                    <p className="ao-pulse-meta">
+                      {s.quiet && <span className="ao-pulse-flag">{quietReason(s)}</span>}
+                      {s.students === 0 && <span>No students added yet</span>}
+                      <span>{s.reports === 1 ? "1 teacher report" : `${s.reports} teacher reports`}</span>
+                      {s.next_closure && <span>Closed {shortDate(s.next_closure.date)} for {s.next_closure.name}</span>}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
       </div>
 
       <div className="so-col">
-        <section className="sd-panel" aria-labelledby="ao-recent">
+        <section className="sd-panel" aria-labelledby="ao-reports">
           <div className="sd-panel-head">
-            <div><h2 id="ao-recent">Recently added</h2><p>The newest schools, teachers, students and courses</p></div>
-            {filter !== "all" && <Link href={KIND_HREF[filter]} className="sd-link">See all</Link>}
-          </div>
-          <div className="ao-chips">
-            <ChipGroup<Filter>
-              label="Show"
-              value={filter}
-              options={[["all", "Everything"], ["schools", "Schools"], ["teachers", "Teachers"], ["students", "Students"], ["courses", "Courses"]]}
-              onChange={setFilter}
-            />
-          </div>
-          {visible.length === 0 ? (
-            <div className="sd-empty"><b>Nothing added yet</b><p>New {filter === "all" ? "schools, teachers, students and courses" : GROWTH_LABEL[filter].toLowerCase()} appear here as they join.</p></div>
-          ) : (
             <div>
-              {visible.map((a) => (
-                <Link key={a.key} href={KIND_HREF[a.kind]} className="ao-recent" style={{ color: "inherit", textDecoration: "none" }}>
-                  <span className="sd-avatar" aria-hidden="true">{initialsOf(a.name)}</span>
-                  <span className="so-row-text"><b>{a.name}</b>{a.sub && <small>{a.sub}</small>}</span>
-                  <span className="so-chip">{a.kind.replace(/s$/, "")}</span>
-                  <time dateTime={a.at} className="so-row-time" style={{ flex: "none", fontSize: "0.85rem", color: "var(--sd-ink-soft)" }}>{ago(a.at, now)}</time>
-                </Link>
-              ))}
+              <h2 id="ao-reports">Teacher reports</h2>
+              <p>{rs ? new Date(`${rs.date}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "Today"}</p>
             </div>
+            <Link href="/lms/admin/reports" className="sd-link">Open reports</Link>
+          </div>
+          {reportQ.isLoading ? (
+            <div className="sd-empty"><p>Loading today&apos;s reports…</p></div>
+          ) : reportQ.isError || !rs ? (
+            <div className="sd-empty"><b>Report status didn&apos;t load</b><p>Refresh the page to try again.</p></div>
+          ) : rs.teachers.length === 0 ? (
+            <div className="sd-empty"><b>No teachers yet</b><p>Link a teacher to a school and their reports show up here.</p></div>
+          ) : (
+            <>
+              <div className="ao-rep-today">
+                <p className="ao-rep-big">
+                  <b>{rs.today.submitted}</b>{` of ${rs.today.submitted + rs.today.missing} teachers sent today's report`}
+                </p>
+                <p className="ao-rep-note">
+                  {rs.today.missing === 0
+                    ? "Everyone working today has sent theirs."
+                    : `${rs.today.missing} still to send. Reports sent before 8 pm count toward attendance.`}
+                </p>
+                <span className="sd-meter" data-t={rs.today.missing > 0 ? "low" : undefined}>
+                  <i style={{ "--p": `${pct(rs.today.submitted, rs.today.submitted + rs.today.missing)}%` } as React.CSSProperties} />
+                </span>
+                <p className="ao-rep-note">
+                  This month: <b>{rs.month.reported} of {rs.month.expected}</b> working days have a report ({pct(rs.month.reported, rs.month.expected)}%).
+                </p>
+              </div>
+              {notSent.length > 0 && (
+                <div className="ao-rep-alert" role="region" aria-labelledby="ao-notsent">
+                  <h3 id="ao-notsent"><AlertCircle aria-hidden="true" />Not sent today <span>{notSent.length}</span></h3>
+                  <ul>
+                    {notSent.map((t) => (
+                      <li key={t.id}>
+                        <Link href={`/lms/admin/reports?teacher_id=${t.id}`}>
+                          <span className="sd-avatar" aria-hidden="true">{initialsOf(t.name)}</span>
+                          <span className="ao-rep-who"><b>{t.name}</b><small title={t.schools.join(", ")}>{schoolLine(t.schools)}</small></span>
+                          <span className="ao-rep-last" data-none={t.register.includes("submitted") ? undefined : true}>{lastSent(t, rs.date)}</span>
+                          <ChevronRight aria-hidden="true" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <h3 className="ao-rep-sub">All teachers this month</h3>
+              <ul className="ao-rep-list">
+                  {rs.teachers.map((t) => (
+                    <li key={t.id}>
+                      <Link href={`/lms/admin/reports?teacher_id=${t.id}`} className="ao-rep-row">
+                        <span className="sd-avatar" aria-hidden="true">{initialsOf(t.name)}</span>
+                        <span className="ao-rep-who"><b>{t.name}</b><small title={t.schools.join(", ")}>{schoolLine(t.schools)}</small></span>
+                        <span className="ao-rep-tag" data-s={t.status}>{STATUS_LABEL[t.status]}</span>
+                        <span className="ao-rep-reg" role="img" aria-label={`${t.month_reported} of ${t.month_expected} working days reported this month`}>
+                          {t.register.map((d, i) => (
+                            <i key={i} data-s={d} data-today={i === t.register.length - 1 || undefined} title={`${i + 1} ${new Date(`${rs.date}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" })}: ${CELL_LABEL[d]}`} />
+                          ))}
+                        </span>
+                        <span className="ao-rep-count">{t.month_reported}/{t.month_expected} days</span>
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+              <p className="ao-rep-key" aria-hidden="true">
+                <span><i data-s="submitted" />Report sent</span>
+                <span><i data-s="missing" />No report</span>
+                <span><i data-s="off" />Not a working day</span>
+                <span><i data-s="off" data-today />Today</span>
+              </p>
+            </>
           )}
         </section>
       </div>

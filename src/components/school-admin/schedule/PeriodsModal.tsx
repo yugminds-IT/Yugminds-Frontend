@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Coffee, Pencil, Plus, Trash2 } from 'lucide-react'
 import Modal from '../../portal/Modal'
+import { NumberField } from '../../ui/number-field'
 import type { Period, PeriodForm } from './types'
 import { breakLabelForGap, formatTime, type DayPreviewItem, type TemplateBreak, type TemplateBreakType } from './utils'
 
@@ -75,18 +76,18 @@ export default function PeriodsModal(p: PeriodsModalProps) {
 
         {p.showCustom && (
           <section className="ts-custom" aria-label="Build your own day">
-            <div className="sm-two" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+            <div className="sm-two" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(8rem, 1fr))' }}>
               <div className="sd-field-wrap">
                 <label htmlFor="pc-start">Day starts</label>
                 <input id="pc-start" type="time" className="sd-field" value={p.customStart} onChange={(e) => p.setCustomStart(e.target.value)} />
               </div>
               <div className="sd-field-wrap">
                 <label htmlFor="pc-count">Periods</label>
-                <input id="pc-count" type="number" min={1} max={12} className="sd-field" value={p.customCount} onChange={(e) => p.setCustomCount(Math.min(12, Math.max(1, parseInt(e.target.value, 10) || 1)))} />
+                <NumberField id="pc-count" min={1} max={12} className="sd-field" value={p.customCount} onChange={p.setCustomCount} />
               </div>
               <div className="sd-field-wrap">
                 <label htmlFor="pc-dur">Minutes each</label>
-                <input id="pc-dur" type="number" min={20} max={90} className="sd-field" value={p.customDuration} onChange={(e) => p.setCustomDuration(Math.min(90, Math.max(20, parseInt(e.target.value, 10) || 20)))} />
+                <NumberField id="pc-dur" min={20} max={90} className="sd-field" value={p.customDuration} onChange={p.setCustomDuration} />
               </div>
             </div>
 
@@ -120,7 +121,7 @@ export default function PeriodsModal(p: PeriodsModalProps) {
                   </label>
                   <label>
                     <span>Minutes</span>
-                    <input type="number" min={5} max={120} className="sd-field" value={b.durationMin} onChange={(e) => p.setCustomBreaks((prev) => prev.map((x) => x.id === b.id ? { ...x, durationMin: Math.min(120, Math.max(5, parseInt(e.target.value, 10) || 5)) } : x))} />
+                    <NumberField min={5} max={120} className="sd-field" value={b.durationMin} onChange={(n) => p.setCustomBreaks((prev) => prev.map((x) => x.id === b.id ? { ...x, durationMin: n } : x))} />
                   </label>
                   <button className="pl-ico nt-del" aria-label="Remove this break" onClick={() => p.setCustomBreaks((prev) => prev.filter((x) => x.id !== b.id))}><Trash2 /></button>
                 </div>
@@ -184,10 +185,10 @@ export default function PeriodsModal(p: PeriodsModalProps) {
 
         <section className="sm-group" aria-label={p.editing ? 'Edit period' : 'Add a period'}>
           <h3 className="ts-h">{p.editing ? `Edit period ${p.editing.period_number}` : 'Add a period'}</h3>
-          <div className="sm-two" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+          <div className="sm-two" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(8rem, 1fr))' }}>
             <div className="sd-field-wrap">
               <label htmlFor="pf-num">Number</label>
-              <input id="pf-num" type="number" className="sd-field" value={p.form.period_number} disabled={chained} onChange={(e) => p.setForm({ ...p.form, period_number: parseInt(e.target.value) || 1 })} />
+              <NumberField id="pf-num" min={1} className="sd-field" value={p.form.period_number} disabled={chained} onChange={(n) => p.setForm({ ...p.form, period_number: n })} />
               {chained && <small className="as-fine">Set automatically</small>}
             </div>
             <div className="sd-field-wrap">

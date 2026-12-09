@@ -12,6 +12,7 @@ export const adminApi = {
   /** Dashboard & stats */
   dashboard: {
     stats: () => apiClient.get(`${ADMIN}/stats`),
+    schoolPulse: () => apiClient.get(`${ADMIN}/school-pulse`),
     analytics: (params?: { from?: string; to?: string; force?: boolean }) =>
       apiClient.get(withParams(`${ADMIN}/analytics`, params)),
     assignmentAnalytics: () => apiClient.get(`${ADMIN}/assignment-analytics`),
@@ -143,6 +144,7 @@ export const adminApi = {
       apiClient.patch(`${ADMIN}/teacher-reports/bulk`, body),
     cleanupOrphaned: () =>
       apiClient.post(`${ADMIN}/teacher-reports/cleanup-orphaned`, {}),
+    submissionStatus: () => apiClient.get(`${ADMIN}/teacher-reports/submission-status`),
   },
   teacherAttendance: {
     list: (params?: { school_id?: string; from?: string; to?: string; teacherId?: string }) =>

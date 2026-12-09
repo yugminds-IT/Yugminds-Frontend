@@ -40,6 +40,7 @@ import {
   Shield,
 } from "lucide-react";
 import { requestClose, useDirtySnapshot } from "@/hooks/useUnsavedCloseGuard";
+import { NumberField } from '@/components/ui/number-field'
 
 interface School {
   id: string;
@@ -584,12 +585,12 @@ export default function CreateAccountDialog({
 
                 <div>
                   <Label htmlFor="experience_years">Experience (Years) (Optional)</Label>
-                  <Input
+                  <NumberField
+                    as={Input}
                     id="experience_years"
-                    type="number"
-                    min="0"
+                    min={0}
                     value={formData.experience_years}
-                    onChange={(e) => setFormData(prev => ({ ...prev, experience_years: parseInt(e.target.value) || 0 }))}
+                    onChange={(n) => setFormData(prev => ({ ...prev, experience_years: n }))}
                     placeholder="Years of experience"
                     className="mt-1"
                   />

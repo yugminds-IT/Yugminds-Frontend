@@ -69,6 +69,7 @@ import "@/components/teacher/overview/overview.css"; // track
 import "@/components/school-admin/students.css"; // sm- chips and forms
 import "@/components/school-admin/teachers.css"; // tm- track nodes and leave rows
 import "@/components/admin/teachers/teachers.css";
+import { NumberField } from '@/components/ui/number-field'
 
 /** Grade with sections (new API shape) */
 interface GradeAssigned {
@@ -1690,11 +1691,12 @@ export default function TeachersManagement() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="edit_experience_years">Experience (Years)</Label>
-                <Input
+                <NumberField
+                  as={Input}
                   id="edit_experience_years"
-                  type="number"
+                  min={0}
                   value={formData.experience_years}
-                  onChange={(e) => handleInputChange('experience_years', parseInt(e.target.value) || 0)}
+                  onChange={(n) => handleInputChange('experience_years', n)}
                   placeholder="Enter years of experience"
                 />
               </div>
@@ -2308,15 +2310,15 @@ export default function TeachersManagement() {
                           
                           <div>
                             <Label htmlFor={`max_students_${index}`}>Max Students/Session</Label>
-                            <Input
+                            <NumberField
+                              as={Input}
                               id={`max_students_${index}`}
-                              type="number"
-                              min="1"
-                              max="50"
-                              value={assignment.max_students_per_session}
-                              onChange={(e) => {
+                              min={1}
+                              max={50}
+                              value={assignment.max_students_per_session ?? 30}
+                              onChange={(n) => {
                                 const updatedAssignments = [...formData.school_assignments];
-                                updatedAssignments[index].max_students_per_session = parseInt(e.target.value) || 30;
+                                updatedAssignments[index].max_students_per_session = n;
                                 setFormData(prev => ({
                                   ...prev,
                                   school_assignments: updatedAssignments

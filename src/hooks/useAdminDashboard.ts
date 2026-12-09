@@ -146,111 +146,57 @@ export function useAdminDashboardStats() {
   });
 }
 
-export interface QuickPreviewItem {
-  id?: string;
-  name?: string;
-  full_name?: string;
-  title?: string;
-  created_at: string;
-  status?: string;
-  email?: string;
+export interface ReportStatusTeacher {
+  id: number;
+  name: string;
+  email: string;
+  schools: string[];
+  status: "submitted" | "missing" | "off";
+  month_reported: number;
+  month_expected: number;
+  /** One entry per day of the month so far, day 1 first. */
+  register: ("submitted" | "missing" | "off")[];
 }
 
-export interface QuickPreviewGroup {
-  id: "schools" | "teachers" | "students" | "courses";
-  title: string;
-  description: string;
-  data: QuickPreviewItem[];
+export interface ReportSubmissionStatus {
+  date: string;
+  today: { submitted: number; missing: number; off: number };
+  month: { reported: number; expected: number };
+  teachers: ReportStatusTeacher[];
 }
 
-/** Only the 5 most recent rows per entity — real limit param, not a full-table fetch. */
-export function useAdminQuickPreviews() {
+export interface SchoolPulseRow {
+  id: string;
+  name: string;
+  students: number;
+  active: number;
+  reports: number;
+  quiet: boolean;
+  next_closure: { date: string; name: string } | null;
+}
+
+/** Per-school activity over the last 7 days, quietest first. */
+export function useSchoolPulse() {
   return useQuery({
-    queryKey: queryKeys.admin.quickPreviews,
-    queryFn: async (): Promise<{ previews: QuickPreviewGroup[]; inactiveSchoolCount: number }> => {
+    queryKey: queryKeys.admin.schoolPulse,
+    queryFn: async (): Promise<{ students: number; active: number; quiet: number; schools: SchoolPulseRow[]; last_student_activity: string | null }> => {
       await ensureAccessToken();
-
-      const [schoolsRes, teachersRes, studentsRes, coursesRes] = await Promise.allSettled([
-        adminApi.schools.list({ limit: 5 }),
-        adminApi.teachers.list({ limit: 5 }),
-        adminApi.students.list({ limit: 5 }),
-        adminApi.courses.list({ limit: 5 }),
-      ]);
-
-      let inactiveSchoolCount = 0;
-      const previews: QuickPreviewGroup[] = [];
-
-      if (schoolsRes.status === "fulfilled") {
-        // AdminSchoolsService.list() is the one admin list endpoint that
-        // wraps its payload in `{ data: { schools: [...] } }` (via ok()) —
-        // every other list endpoint here returns the array unwrapped, so
-        // this needs its own extra fallback level or it always reads [].
-        const d = schoolsRes.value.data as
-          | { data?: { schools?: Record<string, unknown>[] }; schools?: Record<string, unknown>[] }
-          | Record<string, unknown>[];
-        const raw: Record<string, unknown>[] = Array.isArray(d) ? d : d?.data?.schools ?? d?.schools ?? [];
-        inactiveSchoolCount = raw.filter((s) => s.isActive === false).length;
-        const recent = raw
-          .slice()
-          .sort((a, b) => new Date(String(b.createdAt ?? b.created_at ?? 0)).getTime() - new Date(String(a.createdAt ?? a.created_at ?? 0)).getTime())
-          .slice(0, 3)
-          .map((s) => ({ id: String(s.id ?? ""), name: String(s.name ?? ""), created_at: String(s.createdAt ?? s.created_at ?? "") }));
-        previews.push({ id: "schools", title: "Recent Schools", description: "Latest registered schools", data: recent });
-      } else {
-        previews.push({ id: "schools", title: "Recent Schools", description: "Latest registered schools", data: [] });
-      }
-
-      if (teachersRes.status === "fulfilled") {
-        const responseData = teachersRes.value.data as Record<string, unknown>;
-        const teachers = (responseData.teachers ?? responseData.data ?? responseData ?? []) as Record<string, unknown>[];
-        const data = Array.isArray(teachers)
-          ? teachers.slice(0, 3).map((t) => ({
-              id: String(t.id ?? ""),
-              full_name: String(t.name ?? t.full_name ?? t.fullName ?? ""),
-              email: String(t.email ?? ""),
-              created_at: String(t.createdAt ?? t.created_at ?? ""),
-            }))
-          : [];
-        previews.push({ id: "teachers", title: "Recent Teachers", description: "Latest teacher registrations", data });
-      } else {
-        previews.push({ id: "teachers", title: "Recent Teachers", description: "Latest teacher registrations", data: [] });
-      }
-
-      if (studentsRes.status === "fulfilled") {
-        const responseData = studentsRes.value.data as Record<string, unknown>;
-        const students = (responseData.students ?? responseData.data ?? responseData ?? []) as Record<string, unknown>[];
-        const data = Array.isArray(students)
-          ? students.slice(0, 3).map((s) => ({
-              id: String(s.id ?? ""),
-              full_name: String(s.full_name ?? s.fullName ?? s.name ?? ""),
-              email: String(s.email ?? ""),
-              created_at: String(s.createdAt ?? s.created_at ?? ""),
-            }))
-          : [];
-        previews.push({ id: "students", title: "Recent Students", description: "Latest student enrollments", data });
-      } else {
-        previews.push({ id: "students", title: "Recent Students", description: "Latest student enrollments", data: [] });
-      }
-
-      if (coursesRes.status === "fulfilled") {
-        const responseData = coursesRes.value.data as Record<string, unknown>;
-        const courses = (responseData.courses ?? responseData.data ?? responseData ?? []) as Record<string, unknown>[];
-        const data = Array.isArray(courses)
-          ? courses.slice(0, 3).map((c) => ({
-              id: String(c.id ?? ""),
-              title: String(c.title ?? c.course_name ?? c.name ?? ""),
-              status: String(c.status ?? (c.isPublished ? "published" : "draft")),
-              created_at: String(c.createdAt ?? c.created_at ?? ""),
-            }))
-          : [];
-        previews.push({ id: "courses", title: "Recent Courses", description: "Latest course publications", data });
-      } else {
-        previews.push({ id: "courses", title: "Recent Courses", description: "Latest course publications", data: [] });
-      }
-
-      return { previews, inactiveSchoolCount };
+      const { data } = await adminApi.dashboard.schoolPulse();
+      return data;
     },
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Today's teacher-report status and this month's tally, per teacher. */
+export function useTeacherReportStatus() {
+  return useQuery({
+    queryKey: queryKeys.admin.reportStatus,
+    queryFn: async (): Promise<ReportSubmissionStatus> => {
+      await ensureAccessToken();
+      const { data } = await adminApi.teacherReports.submissionStatus();
+      return data;
+    },
   });
 }
 

@@ -12,7 +12,6 @@ import { useDashboardRealtime } from "@/hooks/useDashboardRealtime";
 import { queryKeys } from "@/lib/query-keys";
 import {
   useAdminDashboardStats,
-  useAdminQuickPreviews,
   useAdminNeedsAttention,
   useAdminName,
 } from "@/hooks/useAdminDashboard";
@@ -66,12 +65,10 @@ export default function AdminDashboard() {
 
   const { data: adminName } = useAdminName();
   const statsQ = useAdminDashboardStats();
-  const previewsQ = useAdminQuickPreviews();
   const { data: needsAttention = [] } = useAdminNeedsAttention();
 
   const stats = statsQ.data?.stats;
   const monthlyGrowth = useMemo(() => statsQ.data?.monthlyGrowth ?? [], [statsQ.data]);
-  const previews = useMemo(() => previewsQ.data?.previews ?? [], [previewsQ.data]);
 
   const { isConnected } = useDashboardRealtime("admin", {
     enabled: true,
@@ -88,7 +85,8 @@ export default function AdminDashboard() {
     try {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.dashboardStats }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.admin.quickPreviews }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.reportStatus }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.schoolPulse }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.needsAttention }),
       ]);
     } finally {
@@ -98,7 +96,7 @@ export default function AdminDashboard() {
 
   const openSearch = () => window.dispatchEvent(new Event("admin-palette:open"));
 
-  const loading = statsQ.isLoading || previewsQ.isLoading;
+  const loading = statsQ.isLoading;
   const failed = statsQ.isError && !statsQ.data;
   const newThis = (k: GrowthKey) => monthlyGrowth[monthlyGrowth.length - 1]?.[k] ?? 0;
   const totals: Record<GrowthKey, number> = stats
@@ -209,7 +207,7 @@ export default function AdminDashboard() {
               ) : loading || !stats ? (
                 <TabSkeleton />
               ) : (
-                <AdminOverviewTab stats={stats} previews={previews} todos={needsAttention} teacherPerformance={statsQ.data?.teacherPerformance} now={now} />
+                <AdminOverviewTab todos={needsAttention} />
               )}
             </Suspense>
           </AdminTabErrorBoundary>

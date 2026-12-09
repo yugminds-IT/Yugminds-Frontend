@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { NumberField } from '@/components/ui/number-field'
 
 type Draft = Omit<Product, "id"> & { id?: string };
 
@@ -184,11 +185,11 @@ export default function ProductsPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="count">Classes in pack</Label>
-                    <Input id="count" type="number" min={1} max={100} required value={draft.sessionCount ?? ""} onChange={(e) => set({ sessionCount: Number(e.target.value) })} />
+                    <NumberField as={Input} id="count" min={1} max={100} required value={draft.sessionCount ?? 1} onChange={(n) => set({ sessionCount: n })} />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="mins">Minutes per class</Label>
-                    <Input id="mins" type="number" min={15} max={240} step={15} required value={draft.sessionMinutes ?? ""} onChange={(e) => set({ sessionMinutes: Number(e.target.value) })} />
+                    <NumberField as={Input} id="mins" min={15} max={240} step={15} required value={draft.sessionMinutes ?? 15} onChange={(n) => set({ sessionMinutes: n })} />
                   </div>
                 </div>
               )}

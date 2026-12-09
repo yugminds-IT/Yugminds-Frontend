@@ -43,6 +43,8 @@ export default function TeacherReports() {
   const [schoolFilter, setSchoolFilter] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
   const [teacherFilter, setTeacherFilter] = useState("");
+  // Overview links here with ?teacher_id= to open one teacher's reports.
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get("teacher_id"); if (t) setTeacherFilter(t); }, []);
   const [statusFilter, setStatusFilter] = useState("");
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [reportsFailed, setReportsFailed] = useState(false);

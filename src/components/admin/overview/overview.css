@@ -22,17 +22,66 @@
 .ao-val { font: 800 1.35rem/1 var(--sd-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: right; }
 .ao-val[data-hot="true"] { color: var(--sd-late); }
 .ao-stats .sd-meter { grid-column: 1 / -1; height: 0.5rem; }
-a.ao-link { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 1rem; color: inherit; text-decoration: none; cursor: pointer; }
-a.ao-link:focus-visible { outline: 3px solid var(--sd-blue); outline-offset: 3px; border-radius: 0.5rem; }
-@media (hover: hover) { a.ao-link:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; } }
-.ao-perf { margin-top: 1.1rem; padding-top: 1rem; border-top: 1.5px solid var(--sd-line); }
-.ao-perf h3 { margin-bottom: 0.7rem; font: 700 1rem/1.3 var(--sd-body); }
 
-/* Recently added */
-.ao-recent { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0; border-bottom: 1.5px solid var(--sd-line); }
-.ao-recent:first-child { padding-top: 0; }
-.ao-recent:last-child { border-bottom: 0; padding-bottom: 0; }
-.ao-chips { margin-bottom: 0.9rem; }
+/* Schools this week: one row per school, quiet ones marked in red */
+.ao-pulse { display: grid; margin: 0; padding: 0; list-style: none; }
+.ao-pulse li { display: grid; gap: 0.45rem; padding: 0.85rem 0 0.85rem 0.9rem; border-bottom: 1.5px solid var(--sd-line); border-left: 4px solid transparent; }
+.ao-pulse li:last-child { border-bottom: 0; }
+.ao-pulse li[data-quiet] { border-left-color: var(--sd-late); }
+.ao-pulse-top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.ao-pulse-top b { min-width: 0; font: 700 1rem/1.3 var(--sd-body); overflow-wrap: anywhere; }
+.ao-pulse-num { flex: none; font: 800 1.2rem/1 var(--sd-display); font-variant-numeric: tabular-nums; }
+.ao-pulse-num small { font: 600 0.82rem/1 var(--sd-body); color: var(--sd-ink-soft); }
+.ao-pulse .sd-meter { height: 0.45rem; }
+.ao-pulse-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin: 0; font-size: 0.84rem; color: var(--sd-ink-soft); }
+.ao-pulse li[data-empty] .ao-pulse-top b { color: var(--sd-ink-soft); }
+.ao-pulse-flag { font-weight: 700; color: var(--sd-late); }
+
+/* Teacher reports: today's sentence, then one register strip per teacher */
+.ao-rep-today { display: grid; gap: 0.55rem; margin-bottom: 1.2rem; padding-bottom: 1.2rem; border-bottom: 1.5px solid var(--sd-line); }
+.ao-rep-big { margin: 0; font: 700 1.15rem/1.3 var(--sd-body); }
+.ao-rep-big b { margin-right: 0.15em; font: 800 2.6rem/1 var(--sd-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; vertical-align: -0.12em; }
+.ao-rep-note { margin: 0; font-size: 0.9rem; color: var(--sd-ink-soft); }
+.ao-rep-note b { color: var(--sd-ink); }
+.ao-rep-today .sd-meter { height: 0.5rem; }
+.ao-rep-alert { margin-bottom: 1.3rem; padding: 1rem 1.1rem; border: 1.5px solid var(--sd-late); border-left-width: 6px; border-radius: 1rem; background: rgb(194 50 31 / 0.06); }
+.ao-rep-alert h3 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; font: 700 1rem/1.3 var(--sd-body); color: var(--sd-late); }
+.ao-rep-alert h3 svg { width: 1.15rem; height: 1.15rem; }
+.ao-rep-alert h3 span { margin-left: auto; min-width: 1.8rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--sd-late); color: #fff; font: 800 0.85rem/1.4 var(--sd-body); text-align: center; }
+.ao-rep-alert ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.ao-rep-alert li + li { border-top: 1.5px solid rgb(194 50 31 / 0.18); }
+.ao-rep-alert a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.75rem; padding: 0.6rem 0.2rem; color: inherit; text-decoration: none; border-radius: 0.5rem; }
+.ao-rep-alert a:focus-visible { outline: 3px solid var(--sd-blue); outline-offset: 1px; }
+@media (hover: hover) { .ao-rep-alert a:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; } }
+.ao-rep-alert .sd-avatar { width: 2rem; height: 2rem; font-size: 0.78rem; background: var(--sd-late); color: #fff; }
+.ao-rep-alert a > svg { width: 1.1rem; height: 1.1rem; color: var(--sd-ink-soft); }
+.ao-rep-last { font: 700 0.82rem/1.3 var(--sd-body); color: var(--sd-ink-soft); white-space: nowrap; }
+.ao-rep-last[data-none] { color: var(--sd-late); }
+.ao-rep-sub { margin: 0 0 0.4rem; font: 700 1rem/1.3 var(--sd-body); }
+@media (max-width: 480px) { .ao-rep-alert a { grid-template-columns: auto minmax(0, 1fr) auto; } .ao-rep-last { grid-column: 2; grid-row: 2; } }
+.ao-rep-list { display: grid; max-height: 30rem; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.ao-rep-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "av who tag" ". reg count"; align-items: center; gap: 0.45rem 0.8rem; padding: 0.85rem 0.25rem; border-bottom: 1.5px solid var(--sd-line); border-radius: 0.6rem; color: inherit; text-decoration: none; }
+.ao-rep-list li:last-child .ao-rep-row { border-bottom: 0; }
+.ao-rep-row:focus-visible { outline: 3px solid var(--sd-blue); outline-offset: -3px; }
+@media (hover: hover) { .ao-rep-row:hover { background: var(--sd-wash); } }
+.ao-rep-row .sd-avatar { grid-area: av; }
+.ao-rep-who { min-width: 0; }
+.ao-rep-row .ao-rep-who { grid-area: who; }
+.ao-rep-who b { display: block; font: 700 1rem/1.3 var(--sd-body); overflow-wrap: anywhere; }
+.ao-rep-who small { display: block; overflow: hidden; font-size: 0.85rem; color: var(--sd-ink-soft); text-overflow: ellipsis; white-space: nowrap; }
+.ao-rep-tag { grid-area: tag; padding: 0.1rem 0.65rem; border: 1.5px solid var(--sd-line); border-radius: 999px; font: 700 0.78rem/1.5 var(--sd-body); white-space: nowrap; color: var(--sd-ink-soft); }
+.ao-rep-tag[data-s="submitted"] { border-color: var(--sd-ink); background: var(--sd-ink); color: var(--sd-amber); }
+.ao-rep-tag[data-s="missing"] { border-color: var(--sd-late); color: var(--sd-late); }
+.ao-rep-count { grid-area: count; font: 700 0.85rem/1 var(--sd-body); font-variant-numeric: tabular-nums; color: var(--sd-ink-soft); white-space: nowrap; }
+.ao-rep-reg { grid-area: reg; display: flex; flex-wrap: wrap; gap: 3px; }
+.ao-rep-reg i, .ao-rep-key i { display: block; width: 0.8rem; height: 0.8rem; border-radius: 3px; }
+:is(.ao-rep-reg, .ao-rep-key) i[data-s="submitted"] { background: var(--sd-ink); }
+:is(.ao-rep-reg, .ao-rep-key) i[data-s="missing"] { box-shadow: inset 0 0 0 1.5px var(--sd-late); background: rgb(194 50 31 / 0.08); }
+:is(.ao-rep-reg, .ao-rep-key) i[data-s="off"] { background: var(--sd-line); }
+:is(.ao-rep-reg, .ao-rep-key) i[data-today] { outline: 2px solid var(--sd-amber); outline-offset: 1px; }
+.ao-rep-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 1rem 0 0; padding-top: 0.9rem; border-top: 1.5px solid var(--sd-line); font-size: 0.8rem; color: var(--sd-ink-soft); }
+.ao-rep-key span { display: inline-flex; align-items: center; gap: 0.4rem; }
+@media (max-width: 480px) { .ao-rep-row { grid-template-areas: "av who tag" "reg reg reg" "count count count"; } }
 
 /* Command palette */
 .ao-pal { display: grid; gap: 0.5rem; }

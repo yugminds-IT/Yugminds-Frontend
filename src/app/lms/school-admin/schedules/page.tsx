@@ -194,7 +194,9 @@ export default function ClassSchedulingPage() {
         const schedulesArr =
           (data as { schedules?: Schedule[] }).schedules ??
           ((Array.isArray(data) ? data : []) as Schedule[]);
-        setSchedules(schedulesArr);
+        // This page is the current year's timetable: drop other years once here so the
+        // grid, the completeness panel, filters and counts all see the same classes.
+        setSchedules(schedulesArr.filter((s) => !s.academic_year || s.academic_year === CURRENT_ACADEMIC_YEAR));
       }
 
       // Periods
@@ -1881,7 +1883,10 @@ export default function ClassSchedulingPage() {
           <p className="sd-status">{status}</p>
           <div className="sd-hero-actions">
             {periods.length > 0 ? (
-              <button className="sd-btn sd-btn--amber" onClick={openBlankScheduleDialog}><Plus aria-hidden="true" />Add class</button>
+              <>
+                <button className="sd-btn sd-btn--amber" onClick={openBlankScheduleDialog}><Plus aria-hidden="true" />Add class</button>
+                <button className="sd-btn sd-btn--ghost-dark" onClick={() => setPeriodDialogOpen(true)}><Clock aria-hidden="true" />Edit periods</button>
+              </>
             ) : (
               <button className="sd-btn sd-btn--amber" onClick={() => setPeriodDialogOpen(true)}><Clock aria-hidden="true" />Set up periods</button>
             )}

@@ -3,6 +3,7 @@ import { ImageIcon, Loader2 } from "lucide-react";
 import Modal from "../../portal/Modal";
 import type { CommunityItem, CommunitySectionType } from "@/lib/community-types";
 import { NEEDS_MEDIA, isVideo } from "./utils";
+import { NumberField } from '@/components/ui/number-field'
 
 /** Add or edit one item. "Save" keeps the Live switch as set; "Save and put live" turns it on. */
 export default function ItemModal({
@@ -33,7 +34,7 @@ export default function ItemModal({
   onClose: () => void;
 }) {
   const set = <K extends keyof CommunityItem>(k: K, v: CommunityItem[K]) => onForm({ ...form, [k]: v });
-  const num = (k: "likes" | "views" | "order_index") => (e: React.ChangeEvent<HTMLInputElement>) => set(k, (parseInt(e.target.value, 10) || 0) as never);
+  const num = (k: "likes" | "views" | "order_index") => (n: number) => set(k, n as never);
   const needsMedia = NEEDS_MEDIA.includes(type);
   const hasCreator = type === "profile" || type === "project" || type === "reel";
   const hasCta = type === "challenge" || type === "profile";
@@ -109,15 +110,15 @@ export default function ItemModal({
       <div className="cn-three">
         <div className="sd-field-wrap">
           <label htmlFor="cn-likes">Likes</label>
-          <input id="cn-likes" className="sd-field" type="number" min={0} value={form.likes ?? 0} onChange={num("likes")} />
+          <NumberField id="cn-likes" className="sd-field" min={0} value={form.likes ?? 0} onChange={num("likes")} />
         </div>
         <div className="sd-field-wrap">
           <label htmlFor="cn-views">Views</label>
-          <input id="cn-views" className="sd-field" type="number" min={0} value={form.views ?? 0} onChange={num("views")} />
+          <NumberField id="cn-views" className="sd-field" min={0} value={form.views ?? 0} onChange={num("views")} />
         </div>
         <div className="sd-field-wrap">
           <label htmlFor="cn-order">Position</label>
-          <input id="cn-order" className="sd-field" type="number" min={0} value={form.order_index ?? 0} onChange={num("order_index")} />
+          <NumberField id="cn-order" className="sd-field" min={0} value={form.order_index ?? 0} onChange={num("order_index")} />
         </div>
       </div>
 
