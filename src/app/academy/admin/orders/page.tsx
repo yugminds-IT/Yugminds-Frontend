@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { RotateCcw } from "lucide-react";
-import { academy, formatINR, type Order } from "@/lib/academy/api";
+import Link from "next/link";
+import { Plus, RotateCcw } from "lucide-react";
+import { academy, formatINR, isOfflineOrder, type Order } from "@/lib/academy/api";
 import { errorText } from "@/lib/academy/client";
 import { DashboardPage, StatusBadge } from "@/components/academy/ui";
 import { ManagementTable, type ManagementTableColumn } from "@/components/ui/management-table";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { OfflinePaymentDialog } from "@/components/academy/OfflinePaymentDialog";
 
 type Row = Order & { createdAt: string };
 const STATUSES = ["", "PAID", "CREATED", "FAILED", "REFUNDED"];
@@ -28,7 +31,7 @@ const COLUMNS: ManagementTableColumn<Row>[] = [
     header: "Buyer",
     render: (o) => (
       <div>
-        <p>{o.buyerName || "—"}</p>
+        {o.accountId ? <Link href={`/academy/admin/learners/${o.accountId}`} className="underline-offset-2 hover:underline">{o.buyerName || "—"}</Link> : <p>{o.buyerName || "—"}</p>}
         <p className="text-xs text-muted-foreground">{o.buyerPhone}</p>
       </div>
     ),
@@ -40,7 +43,16 @@ const COLUMNS: ManagementTableColumn<Row>[] = [
     align: "right",
     render: (o) => (o.amountInPaise === 0 ? <StatusBadge status="FREE" label="Free" /> : <span className="font-medium tabular-nums">{formatINR(o.amountInPaise)}</span>),
   },
-  { id: "status", header: "Status", render: (o) => <StatusBadge status={o.status} /> },
+  {
+    id: "status",
+    header: "Status",
+    render: (o) => (
+      <div className="flex flex-wrap gap-1">
+        <StatusBadge status={o.status} />
+        {isOfflineOrder(o) && <StatusBadge status="CREATED" label={`Offline, ${o.razorpayPaymentId ?? ""}`} />}
+      </div>
+    ),
+  },
 ];
 
 export default function OrdersPage() {
@@ -50,6 +62,7 @@ export default function OrdersPage() {
   const [pageSize, setPageSize] = useState(25);
   const [data, setData] = useState<{ rows: Row[]; total: number } | null>(null);
   const [error, setError] = useState("");
+  const [paying, setPaying] = useState(false);
 
   const load = useCallback(() => {
     academy.admin
@@ -65,7 +78,7 @@ export default function OrdersPage() {
   const refund = async (o: Order) => {
     const ok = await confirmDialog({
       title: `Refund ${formatINR(o.amountInPaise)}?`,
-      description: `The full amount goes back to ${o.buyerName || "the buyer"} via Razorpay, and access to "${o.product.title}" (or its unused class credits) is removed. This can't be undone.`,
+      description: `${isOfflineOrder(o) ? `This was paid offline: hand the money back to ${o.buyerName || "the buyer"} yourself.` : `The full amount goes back to ${o.buyerName || "the buyer"} via Razorpay.`} Access to "${o.product.title}" (or its unused class credits) is removed. This can't be undone.`,
       confirmText: "Refund",
       variant: "danger",
     });
@@ -79,7 +92,11 @@ export default function OrdersPage() {
   };
 
   return (
-    <DashboardPage title="Orders & refunds" subtitle="Payments and free claims from the storefront.">
+    <DashboardPage
+      title="Orders & refunds"
+      subtitle="Payments and free claims from the storefront, plus payments recorded offline."
+      action={<Button className="bg-ac-brand" onClick={() => setPaying(true)}><Plus /> Record offline payment</Button>}
+    >
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <Input placeholder="Search receipt, name, phone or payment id" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="bg-white sm:max-w-sm" />
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="rounded-md border border-input bg-white px-3 py-2 text-sm" aria-label="Status">
@@ -115,6 +132,7 @@ export default function OrdersPage() {
           },
         ]}
       />
+      <OfflinePaymentDialog open={paying} onOpenChange={setPaying} onDone={() => { setStatus("PAID"); setPage(1); load(); }} />
     </DashboardPage>
   );
 }

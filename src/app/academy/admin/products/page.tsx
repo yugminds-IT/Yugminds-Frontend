@@ -37,7 +37,15 @@ export default function ProductsPage() {
   }, []);
   useEffect(() => {
     load();
-    academy.admin.courses().then(setCourses).catch(() => {});
+    academy.admin
+      .courses()
+      .then((list) => {
+        setCourses(list);
+        // "Sell this course" from the course builder lands here with ?courseId=.
+        const c = list.find((x) => x.id === new URLSearchParams(window.location.search).get("courseId"));
+        if (c) setDraft({ ...EMPTY, courseId: c.id, title: c.title, slug: slugify(c.title), thumbnailUrl: c.thumbnailUrl ?? "" });
+      })
+      .catch(() => {});
   }, [load]);
 
   const save = async (e: React.FormEvent) => {

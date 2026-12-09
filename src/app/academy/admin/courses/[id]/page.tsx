@@ -4,10 +4,11 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Eye, FileText, HelpCircle, Link2, Pencil, PlayCircle, Plus, Trash2, Upload } from "lucide-react";
-import { academy, type BuilderCourse, type BuilderLesson, type LessonType } from "@/lib/academy/api";
+import { academy, formatINR, type BuilderCourse, type BuilderLesson, type CourseLearner, type LessonType, type Product, type TutorAdminRow } from "@/lib/academy/api";
 import { errorText } from "@/lib/academy/client";
 import { PageHeader } from "@/components/academy/AcademyShell";
 import { LessonEditor } from "@/components/academy/LessonEditor";
+import { Panel, StatusBadge } from "@/components/academy/ui";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +28,8 @@ export default function CourseBuilderPage({ params }: { params: Promise<{ id: st
   const [msg, setMsg] = useState("");
   const [editing, setEditing] = useState<{ moduleId: string; lesson: BuilderLesson | null } | null>(null);
   const [newModule, setNewModule] = useState("");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [learners, setLearners] = useState<CourseLearner[] | null>(null);
 
   const load = useCallback(() => {
     academy.admin
@@ -38,6 +41,10 @@ export default function CourseBuilderPage({ params }: { params: Promise<{ id: st
       .catch((e) => setError(errorText(e)));
   }, [id]);
   useEffect(load, [load]);
+  useEffect(() => {
+    academy.admin.products().then((p) => setProducts(p.filter((x) => x.courseId === id))).catch(() => {});
+    academy.admin.courseLearners(id).then(setLearners).catch(() => setLearners([]));
+  }, [id, course?.isPublished]);
 
   // Every mutation: run, then reload the outline; surface errors in one place.
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
@@ -198,6 +205,52 @@ export default function CourseBuilderPage({ params }: { params: Promise<{ id: st
         </form>
       </section>
 
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        <CourseTutorsPanel courseId={id} initial={course.tutorIds ?? []} />
+        <Panel title="On sale as" action={<Link href={`/academy/admin/products?courseId=${id}`} className="text-sm font-semibold underline">{products.length ? "Add another price" : "Sell this course"}</Link>}>
+          {products.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {course.isPublished ? "Not for sale yet. Create a product to put it on the storefront." : "Publish the course first, then create a product to sell it."}
+            </p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {products.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3">
+                  <span>{p.title}, {p.priceInPaise === 0 ? "free" : formatINR(p.priceInPaise)}</span>
+                  <StatusBadge status={p.isActive ? "ACTIVE" : "HIDDEN"} label={p.isActive ? "On sale" : "Hidden"} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">Unpublishing hides the course and takes its products off sale. Learners who own it keep access.</p>
+        </Panel>
+
+        <Panel title={`Learners${learners ? ` (${learners.length})` : ""}`}>
+          {!learners ? (
+            <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
+          ) : learners.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nobody owns this course yet. Sell it, or give it to a learner from their page.</p>
+          ) : (
+            <ul className="max-h-80 space-y-3 overflow-y-auto text-sm">
+              {learners.map((l) => (
+                <li key={l.learnerId}>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link href={`/academy/admin/learners/${l.learnerId}`} className="font-semibold underline-offset-2 hover:underline">{l.fullName}</Link>
+                    <span className="text-xs text-muted-foreground">
+                      {l.certificateId ? "Certified" : `${l.completedLessons}/${l.totalLessons} lessons`}
+                      {l.source === "GRANT" ? ", given free" : ""}
+                    </span>
+                  </div>
+                  <div className="ac-d-bar mt-1" role="progressbar" aria-valuenow={l.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`${l.fullName} progress`}>
+                    <i style={{ "--p": `${l.progress}%` } as React.CSSProperties} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
       {editing && (
         <LessonEditor
           moduleId={editing.moduleId}
@@ -210,5 +263,53 @@ export default function CourseBuilderPage({ params }: { params: Promise<{ id: st
         />
       )}
     </div>
+  );
+}
+
+/** Tutors who can view this course, answer its questions and certify its learners. */
+function CourseTutorsPanel({ courseId, initial }: { courseId: string; initial: string[] }) {
+  const [tutors, setTutors] = useState<TutorAdminRow[] | null>(null);
+  const [picked, setPicked] = useState(initial);
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    academy.admin.tutors().then(setTutors).catch((e) => setMsg(errorText(e)));
+  }, []);
+
+  const toggle = async (accountId: string, on: boolean) => {
+    const next = on ? [...picked, accountId] : picked.filter((x) => x !== accountId);
+    setMsg("");
+    try {
+      await academy.admin.setCourseTutors(courseId, next);
+      setPicked(next);
+      setMsg("Saved");
+    } catch (e) {
+      setMsg(errorText(e));
+    }
+  };
+
+  const shown = (tutors ?? []).filter((t) => t.account && (t.isActive || picked.includes(t.accountId)));
+  return (
+    <Panel title="Tutors">
+      <p className="mb-3 text-sm text-muted-foreground">They see this course and its learners&apos; progress, answer lesson questions and issue certificates. They can&apos;t edit it.</p>
+      {tutors === null ? (
+        <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No active tutors yet. <Link href="/academy/admin/tutors" className="underline">Add a tutor</Link></p>
+      ) : (
+        <ul className="space-y-2 text-sm">
+          {shown.map((t) => (
+            <li key={t.id}>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={picked.includes(t.accountId)} onChange={(e) => toggle(t.accountId, e.target.checked)} />
+                {t.account?.fullName}
+                {!t.isActive && <span className="text-xs text-muted-foreground">(switched off)</span>}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg && <p className="mt-2 text-xs text-muted-foreground" role="status">{msg}</p>}
+    </Panel>
   );
 }

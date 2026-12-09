@@ -11,6 +11,7 @@ import "../../../../../components/academy/academy-dash.css";
 import { academy, type PlayerCourse, type PlayerLesson } from "@/lib/academy/api";
 import { errorText } from "@/lib/academy/client";
 import { LessonView } from "@/components/academy/LessonView";
+import { LessonQuestions } from "@/components/academy/LessonQuestions";
 import { StepRail } from "@/components/academy/StepRail";
 
 export default function CoursePlayerPage({ params }: { params: Promise<{ id: string }> }) {
@@ -121,6 +122,11 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ id: str
           <div className="ac-p-prog">
             <div className="ac-d-bar" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Course progress"><i style={{ "--p": `${progress}%` } as React.CSSProperties} /></div>
             <span>{done} of {lessons.length} lessons</span>
+            {course.tutors?.[0] && (
+              <Link href={`/academy/learn/book?tutor=${course.tutors[0].id}`} style={{ color: "inherit", textDecoration: "underline" }}>
+                Tutor: {course.tutors.map((t) => t.fullName).join(", ")}
+              </Link>
+            )}
           </div>
         </div>
         <button type="button" onClick={() => setMenuOpen(true)} className="ac-d-icon-btn ac-p-menu" aria-label="Course outline"><Menu size={22} aria-hidden="true" /></button>
@@ -184,6 +190,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ id: str
                 </button>
               ) : null}
             </div>
+            {course.enrolled && <LessonQuestions courseId={course.id} lessonId={current.id} />}
           </div>
         </main>
       </div>

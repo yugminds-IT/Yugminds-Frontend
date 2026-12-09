@@ -7,7 +7,8 @@ import { DevicesAndSessions } from "@/components/settings/DevicesAndSessions";
 import { PageHeader, useAccount } from "./AcademyShell";
 
 /** Profile + password, shared by every Academy dashboard. */
-export function AccountSettings() {
+/** `children`: extra role-specific sections (e.g. the admin team) under the account forms. */
+export function AccountSettings({ children }: { children?: React.ReactNode } = {}) {
   const { account, setAccount } = useAccount();
   const [profileMsg, setProfileMsg] = useState("");
   const [pwMsg, setPwMsg] = useState("");
@@ -76,6 +77,7 @@ export function AccountSettings() {
       <div className="ac-d-form">
         <DevicesAndSessions api={academy.auth.sessions} onSignedOut={() => (window.location.href = "/academy/login")} />
       </div>
+      {children}
     </div>
   );
 }

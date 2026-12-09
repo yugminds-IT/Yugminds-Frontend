@@ -27,7 +27,7 @@ export function TutorBooking({ tutorId }: { tutorId: string }) {
   if (booked) {
     return (
       <p className="ac-note" data-tone="good" role="status">
-        Booked for <b>{whenLabel(booked)}</b>. The joining link will be in <Link href="/academy/learn/sessions">My sessions</Link>.
+        Booked for <b>{whenLabel(booked)}</b>. The joining link will be in <Link href="/academy/learn/sessions">1:1 classes</Link>.
       </p>
     );
   }

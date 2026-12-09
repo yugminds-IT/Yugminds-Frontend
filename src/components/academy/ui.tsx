@@ -136,3 +136,27 @@ export function DashboardPage({
     </div>
   );
 }
+
+/** Shown once after creating an account or resetting a password. */
+export function OneTimeLoginNotice({ login, who = "them" }: { login: { email: string; tempPassword: string } | null; who?: string }) {
+  if (!login) return null;
+  const text = `${login.email} / ${login.tempPassword}`;
+  return (
+    <div className="ac-d-note" data-tone="good" style={{ marginBottom: "1rem" }}>
+      <p><b>Share these login details with {who} now. They won&apos;t be shown again.</b></p>
+      <p style={{ marginTop: "0.4rem", fontFamily: "var(--font-mono, monospace)" }}>
+        {text}{" "}
+        <button type="button" onClick={() => navigator.clipboard.writeText(text)} style={{ textDecoration: "underline" }}>Copy</button>
+      </p>
+      <p style={{ marginTop: "0.25rem", fontSize: "var(--rh-t-xs)" }}>They choose their own password at first sign-in.</p>
+    </div>
+  );
+}
+
+export function ProgressBar({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="ac-d-bar mt-1" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+      <i style={{ "--p": `${value}%` } as React.CSSProperties} />
+    </div>
+  );
+}

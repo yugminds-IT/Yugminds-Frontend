@@ -22,6 +22,7 @@ export function CourseCard({ course: c }: { course: MyCourse }) {
           ) : (
             `${c.completedLessons} of ${c.totalLessons} lessons done`
           )}
+          {c.tutors?.length ? `. Tutor: ${c.tutors.map((t) => t.fullName).join(", ")}` : ""}
         </small>
         <span className="ac-d-bar" role="progressbar" aria-valuenow={c.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`${c.title} progress`} style={{ display: "block" }}>
           <i style={{ "--p": `${c.progress}%` } as React.CSSProperties} />

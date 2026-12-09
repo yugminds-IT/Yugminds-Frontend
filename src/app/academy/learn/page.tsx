@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Award, BookOpen, CalendarClock, CheckCircle2, Sparkles, Video } from "lucide-react";
-import { academy, type Booking, type Certificate, type MyCourse, type PlayerCourse } from "@/lib/academy/api";
+import { academy, type Booking, type Certificate, type HelpTicket, type MyCourse, type PlayerCourse, type Question } from "@/lib/academy/api";
 import { useAccount } from "@/components/academy/AcademyShell";
 import { CourseCard } from "@/components/academy/CourseCard";
 import { DashboardPage, EmptyState, Panel, StatTile } from "@/components/academy/ui";
@@ -18,6 +18,8 @@ export default function LearnHome() {
   const [credits, setCredits] = useState(0);
   const [now] = useState(() => Date.now());
   const [nextCourse, setNextCourse] = useState<PlayerCourse | null>(null);
+  const [answers, setAnswers] = useState<Question[]>([]);
+  const [help, setHelp] = useState<HelpTicket[]>([]);
 
   useEffect(() => {
     academy.me
@@ -31,6 +33,8 @@ export default function LearnHome() {
     academy.me.bookings().then(setBookings).catch(() => {});
     academy.me.certificates().then(setCerts).catch(() => {});
     academy.me.credits().then((c) => setCredits(c.reduce((n, x) => n + x.remaining, 0))).catch(() => {});
+    academy.me.allQuestions().then((q) => setAnswers(q.filter((x) => x.answer).slice(0, 3))).catch(() => {});
+    academy.me.help.list().then(setHelp).catch(() => {});
   }, []);
 
   const inProgress = courses?.filter((c) => !c.completedAt) ?? [];
@@ -39,12 +43,19 @@ export default function LearnHome() {
     .filter((b) => b.status === "CONFIRMED" && new Date(b.endsAt).getTime() > now)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
+  const latestSummary = bookings.find((b) => b.summary);
+
   return (
     <DashboardPage
       title={`Hi ${account.fullName.split(" ")[0]}`}
       subtitle="Here is where you left off."
       action={<Link href="/academy/courses" className="rh-btn rh-btn--primary"><Sparkles size={16} aria-hidden="true" style={{ marginRight: "0.4rem" }} /> Browse courses</Link>}
     >
+      {help.some((t) => t.status === "ANSWERED") && (
+        <p className="ac-d-note" data-tone="good" style={{ marginBottom: "1rem" }}>
+          The Academy team replied to your help request. <Link href="/academy/learn/help" className="rh-link">Read it</Link>
+        </p>
+      )}
       {nextCourse && <NextLesson course={nextCourse} />}
 
       <div className="ac-d-grid ac-d-grid--stats" style={{ marginBottom: "clamp(0.9rem, 2vw, 1.5rem)" }}>
@@ -86,11 +97,33 @@ export default function LearnHome() {
             <EmptyState
               icon={CalendarClock}
               title="No class booked"
-              action={<Link href={credits ? "/academy/tutors" : "/academy/courses"} className="rh-btn rh-btn--ghost">{credits ? "Book a class" : "Get a class pack"}</Link>}
+              action={<Link href={credits ? "/academy/learn/book" : "/academy/courses"} className="rh-btn rh-btn--ghost">{credits ? "Book a class" : "Get a class pack"}</Link>}
             />
           )}
         </Panel>
       </div>
+
+      {(latestSummary || answers.length > 0) && (
+        <div className="ac-d-grid ac-d-grid--split" style={{ marginTop: "clamp(0.9rem, 2vw, 1.5rem)" }}>
+          {latestSummary && (
+            <Panel title="Latest class summary" action={<Link href="/academy/learn/sessions" className="rh-link">All classes</Link>}>
+              <p className="ac-hint">{whenLabel(latestSummary.startsAt)} with {latestSummary.tutorName}</p>
+              <p style={{ whiteSpace: "pre-line", marginTop: "0.4rem" }}>{latestSummary.summary}</p>
+            </Panel>
+          )}
+          {answers.length > 0 && (
+            <Panel title="Answers from your tutor" action={<Link href="/academy/learn/questions" className="rh-link">All questions</Link>}>
+              <div className="ac-d-rows">
+                {answers.map((q) => (
+                  <Link key={q.id} href={`/academy/learn/courses/${q.courseId}?lesson=${q.lessonId}`} className="ac-d-row" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+                    <span><b>{q.body.length > 90 ? `${q.body.slice(0, 90)}…` : q.body}</b><small>{q.answer && q.answer.length > 140 ? `${q.answer.slice(0, 140)}…` : q.answer}</small></span>
+                  </Link>
+                ))}
+              </div>
+            </Panel>
+          )}
+        </div>
+      )}
     </DashboardPage>
   );
 }

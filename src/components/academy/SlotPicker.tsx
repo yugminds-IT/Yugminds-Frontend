@@ -17,14 +17,23 @@ export const whenLabel = (iso: string) =>
  * Tutor's open slots grouped by day (IST). With `onBook` the learner can book;
  * without it the picker is a read-only preview.
  */
+const IST_MS = 330 * 60_000;
+/** `datetime-local` value (typed in IST) → ISO instant. */
+export const fromIstInput = (v: string) => new Date(`${v}:00+05:30`).toISOString();
+/** ISO instant → `datetime-local` value in IST. */
+export const toIstInput = (iso: string) => new Date(new Date(iso).getTime() + IST_MS).toISOString().slice(0, 16);
+
 export function SlotPicker({
   tutorId,
   minutes,
   onBook,
+  verb = "Book",
 }: {
   tutorId: string;
   minutes: number;
   onBook?: (startsAt: string) => Promise<void>;
+  /** Button verb, e.g. "Move to". */
+  verb?: string;
 }) {
   const [slots, setSlots] = useState<string[] | null>(null);
   const [error, setError] = useState("");
@@ -94,7 +103,7 @@ export function SlotPicker({
       {error && <p className="ac-note" data-tone="error" role="alert">{error}</p>}
       {onBook && (
         <button type="button" onClick={book} disabled={!picked || busy} className="rh-btn rh-btn--primary" style={{ width: "100%" }}>
-          {busy ? "Booking…" : picked ? `Book ${whenLabel(picked)}` : "Pick a time"}
+          {busy ? "Saving…" : picked ? `${verb} ${whenLabel(picked)}` : "Pick a time"}
         </button>
       )}
     </div>

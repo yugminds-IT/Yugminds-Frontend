@@ -1,10 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Copy, KeyRound, UserCheck, UserX } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BookOpen, KeyRound, Plus, UserCheck, UserX } from "lucide-react";
 import { academy, formatINR, type CourseRow, type LearnerRow } from "@/lib/academy/api";
 import { errorText } from "@/lib/academy/client";
-import { DashboardPage, StatusBadge } from "@/components/academy/ui";
+import { DashboardPage, OneTimeLoginNotice, StatusBadge } from "@/components/academy/ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ManagementTable, type ManagementTableColumn } from "@/components/ui/management-table";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,7 +23,7 @@ const COLUMNS: ManagementTableColumn<LearnerRow>[] = [
     searchValue: (l) => `${l.fullName} ${l.parentName ?? ""}`,
     render: (l) => (
       <div>
-        <p className="font-medium text-gray-900">{l.fullName}</p>
+        <Link href={`/academy/admin/learners/${l.id}`} className="font-medium text-gray-900 underline-offset-2 hover:underline">{l.fullName}</Link>
         {l.parentName && <p className="text-xs text-muted-foreground">Parent: {l.parentName}</p>}
       </div>
     ),
@@ -54,6 +59,7 @@ const COLUMNS: ManagementTableColumn<LearnerRow>[] = [
 ];
 
 export default function LearnersPage() {
+  const router = useRouter();
   const [rows, setRows] = useState<LearnerRow[] | null>(null);
   const [error, setError] = useState("");
   const [granting, setGranting] = useState<LearnerRow | null>(null);
@@ -62,6 +68,21 @@ export default function LearnersPage() {
   const [msg, setMsg] = useState("");
   const [issued, setIssued] = useState<{ email: string; tempPassword: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const add = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const val = (k: string) => String(f.get(k) ?? "").trim() || undefined;
+    setMsg("");
+    try {
+      setIssued(await academy.admin.createLearner({ fullName: val("fullName")!, email: val("email")!, phone: val("phone"), parentName: val("parentName") }));
+      setAdding(false);
+      load();
+    } catch (err) {
+      setMsg(errorText(err));
+    }
+  };
 
   const load = useCallback(() => {
     academy.admin.learners().then(setRows).catch((e) => setError(errorText(e)));
@@ -111,17 +132,13 @@ export default function LearnersPage() {
   };
 
   return (
-    <DashboardPage title="Learners" subtitle="Everyone with an Academy learner account (newest 200).">
+    <DashboardPage
+      title="Learners"
+      subtitle="Everyone with an Academy learner account (newest 200). Open a learner for progress, certificates, credits and orders."
+      action={<Button className="bg-ac-brand" onClick={() => { setMsg(""); setAdding(true); }}><Plus /> Add learner</Button>}
+    >
       {error && <p className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-      {issued && (
-        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-          <p className="font-semibold">One-time password — share it with the learner now; it won&apos;t be shown again:</p>
-          <p className="mt-2 font-mono">
-            {issued.email} / {issued.tempPassword}
-            <button onClick={() => navigator.clipboard.writeText(`${issued.email} / ${issued.tempPassword}`)} className="ml-2 inline-flex align-middle text-emerald-700" aria-label="Copy"><Copy className="h-4 w-4" /></button>
-          </p>
-        </div>
-      )}
+      <OneTimeLoginNotice login={issued} who="the learner" />
       <ManagementTable
         rows={rows ?? []}
         loading={rows === null}
@@ -133,6 +150,7 @@ export default function LearnersPage() {
         actionLoadingId={busyId}
         getRowLabel={(l) => l.fullName}
         rowActions={[
+          { id: "open", label: "Open learner", icon: <BookOpen className="h-4 w-4" />, onClick: (l) => router.push(`/academy/admin/learners/${l.id}`) },
           { id: "grant", label: "Give a course", icon: <BookOpen className="h-4 w-4" />, onClick: (l) => { setMsg(""); setGranting(l); } },
           { id: "reset", label: "Reset password", icon: <KeyRound className="h-4 w-4" />, onClick: reset },
           {
@@ -159,6 +177,20 @@ export default function LearnersPage() {
           <button onClick={grant} disabled={!courseId} className="flex items-center justify-center gap-2 rounded-md bg-ac-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-ac-brand-dark disabled:opacity-50">
             <UserCheck className="h-4 w-4" /> Give access
           </button>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Add a learner</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">For families who signed up by phone or paid offline. You get a one-time password to share.</p>
+          <form onSubmit={add} className="space-y-3">
+            <div className="space-y-1.5"><Label htmlFor="nl-name">Learner&apos;s full name</Label><Input id="nl-name" name="fullName" required minLength={2} /></div>
+            <div className="space-y-1.5"><Label htmlFor="nl-email">Email</Label><Input id="nl-email" name="email" type="email" required /></div>
+            <div className="space-y-1.5"><Label htmlFor="nl-phone">Phone</Label><Input id="nl-phone" name="phone" type="tel" /></div>
+            <div className="space-y-1.5"><Label htmlFor="nl-parent">Parent&apos;s name</Label><Input id="nl-parent" name="parentName" /></div>
+            {msg && <p className="ac-d-note" data-tone="error">{msg}</p>}
+            <Button type="submit" className="w-full bg-ac-brand">Create learner account</Button>
+          </form>
         </DialogContent>
       </Dialog>
     </DashboardPage>
