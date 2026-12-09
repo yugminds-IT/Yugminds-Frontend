@@ -276,7 +276,7 @@ export default function SubmitReportPage() {
                 {periodsLoading ? (
                   <><div className="sd-skel" /><div className="sd-skel" /></>
                 ) : periods.length === 0 ? (
-                  <p className="sr-hint">You have no classes scheduled today. Your timetable is under My classes.</p>
+                  <p className="sr-hint">You have no classes scheduled today. If you expected one, ask your school admin to add you to the timetable. Reports need a timetabled class. Your timetable is under My classes.</p>
                 ) : (
                   <div className="sr-picks">
                     {periods.map((p) => {

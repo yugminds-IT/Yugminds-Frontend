@@ -34,7 +34,9 @@ export default function ClassList({ rows, onTimetable }: { rows: ClassEntry[]; o
                   {r.subjects.length === 0 ? <small>No subject set</small> : r.subjects.map((s) => <span key={s} className="ts-tag" data-h={subjectHue(s)}>{s}</span>)}
                 </span>
                 <span className="cl-row-load">
-                  {r.periods > 0 ? plural(r.periods, "period") + " a week" : "Not on the timetable"}
+                  {r.periods > 0 ? plural(r.periods, "period") + " a week" : (
+                    <>Not on the timetable<small style={{ display: "block" }}>Ask your school admin to schedule it, or you cannot report it.</small></>
+                  )}
                   {!r.active && <span className="sm-chip">Inactive</span>}
                 </span>
                 <span className="cl-row-acts">
