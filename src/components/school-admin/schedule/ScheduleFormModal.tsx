@@ -29,6 +29,8 @@ export default function ScheduleFormModal({
   roomFree,
   suggested,
   conflict,
+  bookedPeriods,
+  onUnlock,
   onClose,
   onSubmit,
 }: {
@@ -57,7 +59,11 @@ export default function ScheduleFormModal({
   suggested: Teacher | null
   conflict: string | null
   onClose: () => void
-  onSubmit: () => void
+  /** Periods where this grade + section already has a class on the chosen day. */
+  bookedPeriods: Set<string>
+  /** Let the admin change a day/period that was fixed by the grid cell. */
+  onUnlock: () => void
+  onSubmit: (keepGoing?: boolean) => void
 }) {
   const set = (patch: Partial<ScheduleForm>) => onChange({ ...form, ...patch })
   const sortedPeriods = [...periods].sort((a, b) => a.period_number - b.period_number)
@@ -65,6 +71,8 @@ export default function ScheduleFormModal({
   const days = DAYS_OF_WEEK.filter((d) => operatingDays.includes(DAY_NAME_TO_NUMBER[d]))
   const dayClosed = !operatingDays.includes(DAY_NAME_TO_NUMBER[form.day_of_week])
   const lastPeriod = sortedPeriods[sortedPeriods.length - 1]
+  // Gaps between consecutive periods are the school's breaks (they aren't stored).
+  const breaks = sortedPeriods.slice(1).flatMap((p, i) => (p.start_time > sortedPeriods[i].end_time ? [`${formatTime(sortedPeriods[i].end_time)} – ${formatTime(p.start_time)}`] : []))
   const keepsGoing = !editing && !!form.period_id && period?.id !== lastPeriod?.id
 
   return (
@@ -78,7 +86,10 @@ export default function ScheduleFormModal({
         <>
           {keepsGoing && <span className="sd-modal-note">After you add it, the next period is selected so you can keep going.</span>}
           <button className="sd-btn sd-btn--line" onClick={onClose}>Cancel</button>
-          <button className="sd-btn sd-btn--amber" onClick={onSubmit} disabled={!!conflict}>
+          {keepsGoing && (
+            <button className="sd-btn sd-btn--line" onClick={() => onSubmit(false)} disabled={!!conflict}>Add &amp; close</button>
+          )}
+          <button className="sd-btn sd-btn--amber" onClick={() => onSubmit()} disabled={!!conflict}>
             <Check aria-hidden="true" />{editing ? 'Save changes' : 'Add class'}
           </button>
         </>
@@ -90,6 +101,7 @@ export default function ScheduleFormModal({
           {locked.day_of_week && locked.period_id ? (
             <p className="nt-summary">
               <b>{form.day_of_week}</b>, {period ? `period ${period.period_number} (${formatTime(period.start_time)} – ${formatTime(period.end_time)})` : ''}
+              {!editing && <button type="button" className="sd-btn sd-btn--line" style={{ marginLeft: '0.75rem' }} onClick={onUnlock}>Change</button>}
             </p>
           ) : (
             <>
@@ -109,13 +121,14 @@ export default function ScheduleFormModal({
                     label="Period"
                     value={form.period_id}
                     options={sortedPeriods.map((p) => [p.id, `P${p.period_number} · ${formatTime(p.start_time)}`] as const)}
-                    disabledReason={(id) => periodLocked(form.day_of_week, id)}
+                    disabledReason={(id) => periodLocked(form.day_of_week, id) ?? (bookedPeriods.has(id) ? 'This section already has a class in this period' : null)}
                     onChange={(id) => {
                       const p = periods.find((x) => x.id === id)
                       set({ period_id: id, start_time: p?.start_time ?? '', end_time: p?.end_time ?? '' })
                     }}
                   />
                 )}
+                {!locked.period_id && breaks.length > 0 && <p className="as-fine" style={{ margin: '0.35rem 0 0' }}>Breaks: {breaks.join(', ')}</p>}
                 {!locked.period_id && sortedPeriods.some((p) => periodLocked(form.day_of_week, p.id)) && (
                   <p className="as-fine" style={{ margin: '0.35rem 0 0' }}>Greyed periods have no teacher available on {form.day_of_week}. Hover one to see why.</p>
                 )}

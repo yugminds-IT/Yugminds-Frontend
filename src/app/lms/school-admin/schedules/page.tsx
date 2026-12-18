@@ -531,7 +531,14 @@ export default function ClassSchedulingPage() {
   }
 
   // Handle schedule operations
-  const handleCreateSchedule = async () => {
+  // Periods where the chosen grade + section already has a class on the chosen day.
+  const bookedPeriods = new Set<string>(
+    schedules
+      .filter((s) => s.day_of_week === scheduleForm.day_of_week && s.grade === scheduleForm.grade && (s.section ?? '') === (scheduleForm.section || '') && s.id !== editingSchedule?.id)
+      .flatMap((s) => (s.period_id ? [s.period_id] : [])),
+  );
+
+  const handleCreateSchedule = async (keepGoing = true) => {
     if (!scheduleForm.subject.trim()) {
       toast.error('Please enter a subject before saving.');
       return;
@@ -567,13 +574,13 @@ export default function ClassSchedulingPage() {
       await schoolAdminApi.schedules.create(requestBody);
       await loadData();
       
-      if (scheduleForm.period_id) {
+      if (keepGoing && scheduleForm.period_id) {
         const sortedPeriods = [...periods].sort((a, b) => a.period_number - b.period_number);
         const currentIndex = sortedPeriods.findIndex(p => p.id === scheduleForm.period_id);
         // Next period that someone can actually teach — never land on a locked one.
         const nextPeriod = currentIndex === -1
           ? undefined
-          : sortedPeriods.slice(currentIndex + 1).find(p => !lockedReason(scheduleForm.day_of_week, p.id));
+          : sortedPeriods.slice(currentIndex + 1).find(p => !lockedReason(scheduleForm.day_of_week, p.id) && !bookedPeriods.has(p.id));
         if (nextPeriod) {
           setScheduleForm(prev => ({
             ...prev,
@@ -2035,7 +2042,9 @@ export default function ClassSchedulingPage() {
         suggested={suggestedTeacher}
         conflict={conflictWarning}
         onClose={closeScheduleDialog}
-        onSubmit={() => void (editingSchedule ? handleUpdateSchedule() : handleCreateSchedule())}
+        bookedPeriods={bookedPeriods}
+        onUnlock={() => setLockedFields({})}
+        onSubmit={(keepGoing) => void (editingSchedule ? handleUpdateSchedule() : handleCreateSchedule(keepGoing))}
       />
 
       <PeriodsModal
