@@ -99,7 +99,8 @@ export default function SchoolsManagement() {
     for (const s of schools) c[stageOf(s)] += 1;
     return c;
   }, [schools]);
-  const teacherTotal = schools.reduce((n, s) => n + (s.teacher_count ?? 0), 0);
+  // A teacher can belong to several schools: count distinct people, not links.
+  const teacherTotal = new Set(schools.flatMap((s) => s.teacher_ids ?? [])).size;
   const studentTotal = schools.reduce((n, s) => n + (s.student_count ?? 0), 0);
   const codeTotal = schools.reduce((n, s) => n + (s.join_code_count ?? 0), 0);
 

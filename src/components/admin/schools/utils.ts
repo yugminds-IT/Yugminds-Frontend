@@ -46,6 +46,7 @@ export interface School {
   /** Rolled-up count when flat joinCodes not mapped */
   join_code_count?: number;
   teacher_count?: number;
+  teacher_ids?: number[];
   student_count?: number;
   is_active: boolean;
   created_at: string;
@@ -112,6 +113,7 @@ export function mapApiSchoolToSchool(item: Record<string, unknown>): School {
     status: v("status") as string | undefined,
     joining_codes: joinList,
     join_code_count,
+    teacher_ids: Array.isArray(v("teacherIds")) ? (v("teacherIds") as number[]) : undefined,
     teacher_count:
       typeof v("teacherCount") === "number"
         ? (v("teacherCount") as number)
