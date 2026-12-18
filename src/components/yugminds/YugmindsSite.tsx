@@ -374,11 +374,12 @@ function DrivePrompt() {
   );
 }
 
-/* The car's very first frame, rendered once from the live scene (same camera, same pixels) and
-   shipped as a still, so the stage is not blank while three.js and the car's geometry load. It sits
-   above the canvas and fades out once the live scene has drawn that same first frame, so nothing
-   jumps. Only phones (under 640px) and desktops (1024px and up) have one: the framing in between
-   differs. If WebGL never starts, the still simply stays. */
+/* Phones only: the car's very first frame, rendered once from the live scene (same camera, same
+   pixels) and shipped as a still, so the phone stage (and its LCP) is not blank while three.js and
+   the car load. It sits above the canvas and fades out once the live scene has drawn that frame.
+   Desktop and tablet have none: a frozen car there read as the car getting stuck, so the live car
+   just fades in (HeroRobot). If WebGL never starts, the still simply stays. Re-capture it from the
+   canvas at `ym:hero-ready` (canvas.toDataURL) whenever the hero's camera or car changes. */
 function HeroPoster() {
   const [fading, setFading] = useState(false);
   const [gone, setGone] = useState(false);
@@ -399,9 +400,10 @@ function HeroPoster() {
     <>
     {/* Hoisted into <head> by React 19 so the phone poster (the LCP) starts downloading before the large body is parsed. */}
     <link rel="preload" as="image" href="/hero-poster-narrow.webp" media="(max-width: 639px)" fetchPriority="high" />
-    <div aria-hidden className={`pointer-events-none absolute inset-0 z-[5] overflow-hidden transition-opacity duration-500 ease-out sm:max-lg:hidden ${fading ? "opacity-0" : "opacity-100"}`}>
+    <div aria-hidden className={`pointer-events-none absolute inset-0 z-[5] overflow-hidden transition-opacity duration-500 ease-out sm:hidden ${fading ? "opacity-0" : "opacity-100"}`}>
       <picture>
-        <source media="(min-width: 1024px)" srcSet="/hero-poster-wide.webp" />
+        {/* A hidden <img> still downloads; this empty source stops that above 640px. */}
+        <source media="(min-width: 640px)" srcSet="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
         <img
           src="/hero-poster-narrow.webp"
           alt=""
@@ -409,7 +411,7 @@ function HeroPoster() {
           height={1087}
           fetchPriority="high"
           decoding="async"
-          className="absolute bottom-0 left-0 h-auto w-full lg:inset-0 lg:h-full lg:object-cover"
+          className="absolute bottom-0 left-0 h-auto w-full"
         />
       </picture>
     </div>
@@ -419,16 +421,17 @@ function HeroPoster() {
 
 function Hero() {
   // The car starts once the page has a quiet moment, so the headline and buttons are usable first.
-  // The car (three.js: ~600 KB of script to download and run) mounts on the first interaction (or 10 s after load) so the
-  // headline, buttons and scrolling are responsive first; the poster shows meanwhile.
+  // The car (three.js: ~600 KB of script to download and run) mounts once the page has loaded (or on an earlier interaction) so the
+  // headline and buttons render first; the poster shows meanwhile.
   const [heroReady, setHeroReady] = useState(false);
   useEffect(() => {
-    // Mount on the first sign of a real visitor (mouse, touch, scroll, key), or 10 s after load as a fallback.
+    // Mount right after load, or sooner on the first sign of a real visitor (mouse, touch, scroll, key).
+    // ponytail: no delay, so the car's build lands in Lighthouse's trace; add a delay back here if TBT regresses.
     const evs = ["pointermove", "pointerdown", "scroll", "keydown", "touchstart"] as const;
     let t: number;
     const go = () => { cleanup(); setHeroReady(true); };
     const cleanup = () => { evs.forEach((e) => window.removeEventListener(e, go)); window.removeEventListener("load", arm); window.clearTimeout(t); };
-    const arm = () => { t = window.setTimeout(go, 10000); };
+    const arm = () => { t = window.setTimeout(go, 0); };
     evs.forEach((e) => window.addEventListener(e, go, { once: true, passive: true }));
     if (document.readyState === "complete") arm();
     else window.addEventListener("load", arm, { once: true });

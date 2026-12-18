@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { AXLE_Z, PERF, R, WHEEL_X, adaptiveDpr, warmCarBody, perfLog, timed, boardTop, buildRaceShell, canvasTexture, lessonCard, mergeByMaterial, meshFace, radial, blueprintEdges, tyreGeometry } from "./HeroRobot";
+import { AXLE_Z, PERF, R, WHEEL_X, adaptiveDpr, warmCarBody, perfLog, boardTop, buildRaceShell, canvasTexture, lessonCard, mergeByMaterial, meshFace, radial, blueprintEdges, tyreGeometry } from "./HeroRobot";
 
 /*
   The RoboCoders car, built by scroll. `progress` runs 0..5, one unit per company:
@@ -28,7 +28,7 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
   const [warm, setWarm] = useState(false);
   useEffect(() => {
     let live = true;
-    warmCarBody().then(() => live && setWarm(true));
+    warmCarBody(true).then(() => live && setWarm(true));
     return () => {
       live = false;
     };
@@ -37,6 +37,10 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount || !warm) return;
+    // Built in steps with a breather between the heavy parts, as in HeroRobot (body keeps its old indentation).
+    let cancelled = false;
+    let teardown = () => {};
+    void (async () => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let renderer: THREE.WebGLRenderer;
@@ -56,6 +60,15 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
 
     const disposables: { dispose: () => void }[] = [];
     const keep = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x);
+    // Yields to the page; true (after freeing what was built) if the scene unmounted meanwhile.
+    const breathe = async () => {
+      await new Promise<void>((r) => setTimeout(r, 0));
+      if (!cancelled) return false;
+      disposables.forEach((d) => d.dispose());
+      renderer.dispose();
+      renderer.domElement.remove();
+      return true;
+    };
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x = 0, y = 0, z = 0) => {
       const m = new THREE.Mesh(keep(geo), mat);
       m.position.set(x, y, z);
@@ -79,6 +92,7 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
     key.position.set(-3, 8, 5);
     scene.add(key);
 
+    if (await breathe()) return;
     // Materials.
     const BLUE = 0x2563eb;
     const blueprint = keep(new THREE.LineBasicMaterial({ color: BLUE, transparent: true }));
@@ -114,6 +128,7 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
     tape.rotation.x = -Math.PI / 2;
     stage.add(tape);
 
+    if (await breathe()) return;
     // 1. Labs: the blueprint, drawn line by line, with a dimension line.
     const bpEdges = keep(blueprintEdges());
     const bp = new THREE.LineSegments(bpEdges, blueprint);
@@ -150,6 +165,7 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
     }
     stage.add(dim);
 
+    if (await breathe()) return;
     // 2. Hardware: chassis, motors, battery, board, sensor. Each part drops in on its own beat.
     type Part = { o: THREE.Object3D; base: THREE.Vector3; at: number };
     const parts: Part[] = [];
@@ -255,6 +271,7 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
       rings.push(ring);
     }
 
+    if (await breathe()) return;
     // 4. Manufacturing: wheels slide on, then the shell is printed up from the floor.
     const wheels: THREE.Group[] = [];
     {
@@ -279,8 +296,9 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
         }
       }
     }
+    if (await breathe()) return;
     // The same race body as the hero car, clipped to the print height as it's printed.
-    const shell = timed("race shell (build scene)", () => buildRaceShell(keep, null, [printPlane]));
+    const shell = await buildRaceShell(keep, null, [printPlane]);
     stage.add(shell);
     // The print head: a glowing fresh layer and a nozzle sweeping across it.
     const head = new THREE.Group();
@@ -400,7 +418,7 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
     };
     let lastFrame = 0;
     const loop = (now: number) => {
-      if (now - lastFrame >= 1000 / 62) {
+      if (now - lastFrame >= 12) { // at most 60 fps; see HeroRobot's loop for why 12 ms
         if (lastFrame) dpr.tick(now - lastFrame);
         if (PERF && lastFrame) perfLog("build", renderer, now - lastFrame);
         lastFrame = now;
@@ -443,7 +461,7 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
         kick();
       });
 
-    return () => {
+    teardown = () => {
       disposed = true;
       cancelAnimationFrame(raf);
       io.disconnect();
@@ -455,6 +473,11 @@ export function PipelineScene({ progress, className = "" }: { progress: React.Re
         renderer.dispose();
       });
       renderer.domElement.remove();
+    };
+    })();
+    return () => {
+      cancelled = true;
+      teardown();
     };
   }, [progress, warm]);
 

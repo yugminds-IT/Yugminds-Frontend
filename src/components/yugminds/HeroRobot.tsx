@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { RotateCcw, RotateCw } from "lucide-react";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { edgesByAngle, weldByPosition } from "./car-geometry";
 
 /*
   The RoboCoders robot car in a 3D-printed hypercar shell. It drives in and
@@ -373,7 +374,7 @@ export function tailPoint(x: number, y: number) {
    (flared arches, a shoulder crease, a domed hood between raised fender peaks, tapered nose
    and tail). The flanks are rebuilt as a fine mesh so the flares and crease can shape them;
    the extrude's own end caps are only the outline. Tight bevels keep the edges crisp. */
-function buildShellGeometry() {
+function* buildShellGeometry(): Generator<void, THREE.BufferGeometry> {
   const s = new THREE.Shape();
   const ARCH = 0.58;
   const AY = R;
@@ -403,12 +404,14 @@ function buildShellGeometry() {
   const sides = ext.groups[1];
   const sidePos = ext.attributes.position.array.slice(sides.start * 3, (sides.start + sides.count) * 3);
   ext.dispose();
+  yield; // each yield is a place the warm-up lets the page respond (see shellInSteps)
   const tris = fineTriangles(s, 3, 36); // fine enough for smooth, unfaceted panels
   const capPos: number[] = [];
   for (const t of tris) {
     for (const k of [0, 1, 2]) capPos.push(t[k].x, t[k].y, depth + bt); // faces +Z
     for (const k of [0, 2, 1]) capPos.push(t[k].x, t[k].y, -bt); // faces -Z
   }
+  yield;
   const sideGeo = new THREE.BufferGeometry();
   sideGeo.setAttribute("position", new THREE.Float32BufferAttribute(sidePos, 3));
   const capGeo = new THREE.BufferGeometry();
@@ -431,7 +434,9 @@ function buildShellGeometry() {
     uvs[i * 2 + 1] = x >= 0 ? v / 4 : 1 - v / 4;
   }
   g.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-  g = mergeVertices(g, 1e-4);
+  yield;
+  g = weldByPosition(g);
+  yield;
   g.computeVertexNormals();
   return g;
 }
@@ -625,7 +630,10 @@ function buildCabinGlass(cabinGeo: THREE.BufferGeometry) {
    kidneys, headlights, vents, skirts, mirrors, tail lights, horseshoe, exhausts, diffuser and
    wing). Shared by the hero and the build scene. `fx` collects the exhaust flames to animate;
    `clip` clips every material, for the build scene's print head. */
-export function buildRaceShell(
+/* Builds the race body with a short pause between its parts (front, lights, vents, sides, tail,
+   diffuser, wing, merge), so the ~0.2 s of work never blocks the page in one go. Everything made
+   goes through keep(), so a caller that gives up midway can still free it all. */
+export async function buildRaceShell(
   keep: <T extends { dispose: () => void }>(x: T) => T,
   fx?: { outer: THREE.Material; core: THREE.Material; list: THREE.Mesh[] } | null,
   clip?: THREE.Plane[],
@@ -717,6 +725,7 @@ export function buildRaceShell(
   };
   const V = (pts: number[][]) => pts.map(([x, y]) => new THREE.Vector2(x, y));
 
+  await yieldToPage();
   // Front: twin kidneys on the upright face, a wide lower grille, round corner intakes.
   const kidneyGeo = (w: number, h: number, d: number) => {
     const r = 0.08;
@@ -768,6 +777,7 @@ export function buildRaceShell(
     seat(lg, low.p, low.n);
   }
 
+  await yieldToPage();
   // The headlights, the car's signature: slim dark units that start just outside the kidneys'
   // frames (never over them) and run out to the corners, level with the kidney tops, rising a
   // little toward the outside. Each has two X-shaped light elements and a light line along its
@@ -810,6 +820,7 @@ export function buildRaceShell(
     const along = sx > 0 ? p2.p.clone().sub(p1.p) : p1.p.clone().sub(p2.p);
     seat(lamp, mid, n, along, 0.01);
   }
+  await yieldToPage();
   // Nostril vents in the hood, just behind the lights.
   for (const sx of [-1, 1]) {
     const h = hitAt(new THREE.Vector3(sx * 0.52, 3, 2.25), new THREE.Vector3(0, -1, 0));
@@ -820,6 +831,7 @@ export function buildRaceShell(
   }
   g.add(box(1.78, 0.04, 0.24, carbonMat, 0, 0.17, 2.6, 0.015)); // splitter
 
+  await yieldToPage();
   // Sides: carbon skirts, the vent behind the front wheel, door mirrors.
   for (const sx of [-1, 1]) {
     g.add(box(0.06, 0.12, 1.84, carbonMat, sx * 1.09, 0.24, 0, 0.03));
@@ -833,6 +845,7 @@ export function buildRaceShell(
     g.add(box(0.2, 0.11, 0.16, carbonMat, sx * 0.98, 1.24, 0.74, 0.04));
   }
 
+  await yieldToPage();
   // Rear, all draped onto the curved tail: boomerang tail lights (red outline, smoked lens)
   // joined by a light line along the ducktail lip, and the livery's three bands arching in a
   // horseshoe over a wide dark diffuser opening with the exhausts inside it.
@@ -865,6 +878,7 @@ export function buildRaceShell(
     path.push([a, top - r], [a, 0.2]);
     drapeRear(ribbon(V(path), 0.07), stripeMat(c), 0.005);
   });
+  await yieldToPage();
   const opening = new THREE.Shape();
   opening.moveTo(-0.44, 0.2);
   opening.lineTo(-0.44, 0.38);
@@ -893,11 +907,13 @@ export function buildRaceShell(
     g.add(box(0.03, 0.22, 0.48, carbonMat, sx * 0.97, 1.53, -2.35)); // wing end plate
   }
   g.add(box(1.92, 0.045, 0.44, carbonMat, 0, 1.55, -2.35, 0.02)); // wing
+  await yieldToPage();
   const wingTop = mesh(new THREE.PlaneGeometry(1.82, 0.38), keep(new THREE.MeshPhysicalMaterial({ map: keep(wingTexture()), roughness: 0.3, clearcoat: 1 })), 0, 1.5735, -2.35);
   wingTop.rotation.x = -Math.PI / 2;
   g.add(wingTop);
   g.add(box(1.7, 0.06, 0.32, carbonMat, 0, 0.18, -2.52, 0.02)); // diffuser
   for (let i = -4; i <= 4; i++) g.add(box(0.018, 0.12, 0.3, carbonMat, i * 0.19, 0.2, -2.54));
+  await yieldToPage();
   mergeByMaterial(keep, g, new Set(fx?.list ?? []));
   if (clip) {
     g.traverse((o) => {
@@ -947,12 +963,44 @@ const once = <T,>(make: () => T) => {
   let v: T | undefined;
   return () => (v ??= make());
 };
-const shellSource = once(() => timed("shell geometry", buildShellGeometry));
+/* Lets the page respond (taps, scrolls, a frame) before the next piece of work. Deliberately not an
+   idle callback: on a busy page that can wait out its whole timeout every time. */
+const yieldToPage = () => new Promise<void>((r) => setTimeout(r, 0));
+const runToEnd = <T,>(it: Generator<void, T>) => {
+  let r = it.next();
+  while (!r.done) r = it.next();
+  return r.value;
+};
+/* The body shell, built once per page by a generator that pauses between its stages. The warm-up
+   runs it with a breather at each pause; anything that needs it sooner runs it straight through. */
+let shell: THREE.BufferGeometry | undefined;
+let shellBuilding: Promise<void> | undefined;
+const shellSource = () => (shell ??= timed("shell geometry", () => runToEnd(buildShellGeometry())));
+const shellInSteps = () =>
+  (shellBuilding ??= (async () => {
+    const it = buildShellGeometry();
+    let longest = 0;
+    let total = 0;
+    for (;;) {
+      const t = performance.now();
+      const r = it.next();
+      const ms = performance.now() - t;
+      longest = Math.max(longest, ms);
+      total += ms;
+      if (r.done) {
+        if (shell) r.value.dispose(); // built straight through meanwhile
+        else shell = r.value;
+        break;
+      }
+      await yieldToPage();
+    }
+    if (PERF) console.log(`[perf] shell geometry, in steps: ${total.toFixed(0)} ms, longest step ${longest.toFixed(0)} ms`);
+  })());
 const cabinSource = once(buildCabinGeometry);
 const glassSource = once(() => timed("cabin glass", () => buildCabinGlass(cabinSource())));
 export const shellGeometry = () => shellSource().clone();
 const liverySource = once(paintLivery);
-const blueprintSource = once(() => new THREE.EdgesGeometry(shellSource(), 20));
+const blueprintSource = once(() => timed("blueprint edges", () => edgesByAngle(shellSource(), 20)));
 /* The shell's outline edges, for the build scene's blueprint. */
 export const blueprintEdges = () => blueprintSource().clone();
 /* The livery, painted once per page; each scene gets its own texture over the same canvas. */
@@ -962,14 +1010,14 @@ export const liveryTexture = () => {
   return t;
 };
 /* Builds the shared body pieces a step at a time, giving the page a breather between steps, so
-   no single task blocks scrolling for long. The scenes wait for this before building. */
-export async function warmCarBody() {
-  // Yield to the event loop (so taps and scrolls get a turn between steps) without waiting for the
-  // browser to go idle: on a busy page an idle callback can sit for its whole timeout, six times over.
-  const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
-  for (const step of [shellSource, cabinSource, glassSource, frontProbe, liverySource, blueprintSource]) {
+   no single task blocks scrolling for long. The scenes wait for this before building. Only the build
+   scene draws the blueprint, so the hero skips that step. */
+export async function warmCarBody(blueprint = false) {
+  await shellInSteps();
+  await yieldToPage();
+  for (const step of [cabinSource, glassSource, frontProbe, liverySource, ...(blueprint ? [blueprintSource] : [])]) {
     step();
-    await breathe();
+    await yieldToPage();
   }
 }
 export const cabinGeometry = () => cabinSource().clone();
@@ -1028,6 +1076,12 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount || !warm) return;
+    // The scene is built in steps, with a breather before each heavy part (lighting, race shell, wheels),
+    // so no single task freezes the page for long. Unmounting mid-build frees whatever was made so far.
+    // (The body below keeps its old indentation to keep this change small.)
+    let cancelled = false;
+    let teardown = () => {};
+    void (async () => {
     // Reduced motion, or the browser's data saver: a still car rather than a continuous drive.
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     const reduced = saveData || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1045,12 +1099,24 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.domElement.style.display = "block";
+    // Hidden until the first frame, then faded in (no still covers it on desktop).
+    renderer.domElement.style.opacity = "0";
+    renderer.domElement.style.transition = "opacity 200ms ease-out";
     renderer.domElement.style.touchAction = "pan-y";
     renderer.domElement.setAttribute("aria-hidden", "true");
     mount.prepend(renderer.domElement);
 
     const disposables: { dispose: () => void }[] = [];
     const keep = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x);
+    // Yields to the page; true (after freeing what was built) if the hero unmounted meanwhile.
+    const breathe = async () => {
+      await new Promise<void>((r) => setTimeout(r, 0));
+      if (!cancelled) return false;
+      disposables.forEach((d) => d.dispose());
+      renderer.dispose();
+      renderer.domElement.remove();
+      return true;
+    };
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x = 0, y = 0, z = 0) => {
       const m = new THREE.Mesh(keep(geo), mat);
       m.position.set(x, y, z);
@@ -1065,6 +1131,7 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
       return m;
     };
 
+    if (await breathe()) return;
     // Studio: reflections, a soft key, a cool rim, and a floor that fades into the page.
     const scene = new THREE.Scene();
     scene.fog = new THREE.Fog(0xffffff, 13, 30);
@@ -1099,6 +1166,7 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
     const tail = keep(new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     const cellWrap = keep(new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.3 }));
 
+    if (await breathe()) return;
     // The test arena. The car stays put; the arena slides past it along the track.
     const track = new THREE.Group();
     scene.add(track);
@@ -1150,14 +1218,16 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
     const flameOuter = keep(new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0, depthWrite: false, fog: false }));
     const flameCore = keep(new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, depthWrite: false, fog: false }));
 
+    if (await breathe()) return;
     // Manufacturing: the printed race shell and everything fixed to it.
     {
-      const g = timed("race shell (hero)", () => buildRaceShell(keep, { outer: flameOuter, core: flameCore, list: flames }));
+      const g = await buildRaceShell(keep, { outer: flameOuter, core: flameCore, list: flames });
       body.add(g);
       layer(g, [0, 2.15, -0.15], 0.15, -0.08);
       obj.shell = g;
     }
 
+    if (await breathe()) return;
     // Wheels: low-profile tyres, 10-spoke rims, drilled discs, blue calipers. BO motors drive them.
     const wheels: THREE.Group[] = [];
     const steerers: THREE.Group[] = [];
@@ -1208,6 +1278,7 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
       }
     }
 
+    if (await breathe()) return;
     // The robot inside: acrylic plates on brass posts, battery.
     {
       const plates = new THREE.Group();
@@ -1994,7 +2065,8 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
     let lastFrame = 0;
     const loop = (now: number) => {
       // At most 60 frames a second, even on 120 Hz screens (the simulation runs on dt, so it's unchanged).
-      if (now - lastFrame >= 1000 / 62) {
+      // 12 ms, not 16.1: a 60 Hz frame often lands at 14-16 ms, and skipping it dropped one frame in five.
+      if (now - lastFrame >= 12) {
         if (lastFrame) dpr.tick(now - lastFrame);
         if (PERF && lastFrame) perfLog("hero", renderer, now - lastFrame);
         lastFrame = now;
@@ -2040,10 +2112,11 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
         draw(last);
         kick();
         performance.mark("ym-hero-first-frame");
+        renderer.domElement.style.opacity = "1";
         window.dispatchEvent(new Event("ym:hero-ready"));
       });
 
-    return () => {
+    teardown = () => {
       disposed = true;
       cancelAnimationFrame(raf);
       io.disconnect();
@@ -2061,6 +2134,11 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
         renderer.dispose();
       });
       renderer.domElement.remove();
+    };
+    })();
+    return () => {
+      cancelled = true;
+      teardown();
     };
   }, [warm]);
 
