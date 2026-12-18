@@ -143,7 +143,7 @@ export default function ClassSchedulingPage() {
 
   // Section 9, 10 & 11 State
   const [validationModalOpen, setValidationModalOpen] = useState(false);
-  const [validationResults, setValidationResults] = useState<{ errors: string[]; warnings: string[]; info: string[] } | null>(null);
+  const [validationResults, setValidationResults] = useState<{ errors: string[]; unassigned: string[]; warnings: string[]; info: string[] } | null>(null);
   const [selectedTeacherWorkload, setSelectedTeacherWorkload] = useState<Teacher | null>(null);
 
   // Load data
@@ -1610,18 +1610,29 @@ export default function ClassSchedulingPage() {
       }
     }
 
+    // One line per section listing its empty days, not one line per empty day.
+    const shortDay = (d: string) => d.slice(0, 3);
+    // Classes (grade + section) of the school with nothing in the timetable at all, grouped by grade.
+    const unassignedByGrade = new Map<string, string[]>();
+    let assignedCount = 0;
     audiences.forEach(({ grade, section, label }) => {
-      operatingDayNames.forEach((day) => {
-        const hasClass = activeSchedules.some(
-          (s) =>
-            s.grade === grade &&
-            s.day_of_week === day &&
-            (section == null || s.section === section),
-        );
-        if (!hasClass) {
-          warnings.push(`${label} has no classes scheduled on ${day}`);
-        }
-      });
+      if (activeSchedules.some((s) => s.grade === grade && (section == null || s.section === section))) {
+        assignedCount += 1;
+      } else {
+        unassignedByGrade.set(grade, [...(unassignedByGrade.get(grade) ?? []), section ?? label]);
+      }
+    });
+    const unassigned = [...unassignedByGrade].map(([grade, secs]) =>
+      secs.length === 1 && secs[0] === grade ? `${grade}: no classes at all` : `${grade}: ${secs.join(', ')} not in the timetable yet`,
+    );
+    if (audiences.length > 0) info.push(`${assignedCount} of ${audiences.length} classes have at least one period in the timetable.`);
+    audiences.forEach(({ grade, section, label }) => {
+      const empty = operatingDayNames.filter(
+        (day) => !activeSchedules.some((s) => s.grade === grade && s.day_of_week === day && (section == null || s.section === section)),
+      );
+      // Fully empty classes are listed under "not in the timetable" instead.
+      if (empty.length === 0 || empty.length === operatingDayNames.length) return;
+      warnings.push(`${label} has no classes on ${empty.map(shortDay).join(', ')}`);
     });
 
     teachers.forEach(teacher => {
@@ -1631,13 +1642,15 @@ export default function ClassSchedulingPage() {
       }
     });
 
+    // One line per period listing the days nothing runs in it.
     sortedPeriods.forEach(period => {
-      operatingDayNames.forEach(day => {
-        const isUsed = activeSchedules.some(s => s.day_of_week === day && s.period_id === period.id);
-        if (!isUsed) {
-          warnings.push(`No classes scheduled for any grade on ${day} Period ${period.period_number}`);
-        }
-      });
+      const empty = operatingDayNames.filter((day) => !activeSchedules.some(s => s.day_of_week === day && s.period_id === period.id));
+      if (empty.length === 0) return;
+      warnings.push(
+        empty.length === operatingDayNames.length
+          ? `Period ${period.period_number} has no classes on any day`
+          : `Period ${period.period_number} has no classes on ${empty.map(shortDay).join(', ')}`,
+      );
     });
 
     // Info: Stats, Unused teachers/rooms
@@ -1650,6 +1663,7 @@ export default function ClassSchedulingPage() {
 
     setValidationResults({ 
       errors: [...new Set(errors)], 
+      unassigned,
       warnings: [...new Set(warnings)], 
       info 
     });

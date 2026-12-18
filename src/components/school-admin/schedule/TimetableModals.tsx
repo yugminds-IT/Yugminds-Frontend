@@ -125,17 +125,18 @@ export function ValidationModal({
 }: {
   open: boolean
   year: string
-  results: { errors: string[]; warnings: string[]; info: string[] } | null
+  results: { errors: string[]; unassigned: string[]; warnings: string[]; info: string[] } | null
   onClose: () => void
 }) {
   const e = results?.errors ?? []
+  const u = results?.unassigned ?? []
   const w = results?.warnings ?? []
   const i = results?.info ?? []
   return (
     <Modal open={open} onClose={onClose} wide title="Timetable check" subtitle={`Looked at every class for ${year}.`} footer={<button className="sd-btn sd-btn--amber" onClick={onClose}>Close</button>}>
       <div className="sm-stats" aria-label="Summary">
         <div data-bad={e.length > 0}><b>{e.length}</b><span>{e.length === 1 ? 'problem' : 'problems'}</span></div>
-        <div><b>{w.length}</b><span>{w.length === 1 ? 'thing to look at' : 'things to look at'}</span></div>
+        <div><b>{w.length + u.length}</b><span>{w.length + u.length === 1 ? 'thing to look at' : 'things to look at'}</span></div>
         <div><b>{i.length}</b><span>{i.length === 1 ? 'note' : 'notes'}</span></div>
       </div>
       {e.length === 0 ? (
@@ -143,6 +144,7 @@ export function ValidationModal({
       ) : (
         <section aria-label="Problems"><h3 className="ts-h"><TriangleAlert aria-hidden="true" />Fix these</h3><ul className="ts-issues" data-kind="error">{e.map((x, k) => <li key={k}>{x}</li>)}</ul></section>
       )}
+      {u.length > 0 && <section aria-label="Not in the timetable"><h3 className="ts-h">Not in the timetable</h3><ul className="ts-issues" data-kind="warn">{u.map((x, k) => <li key={k}>{x}</li>)}</ul></section>}
       {w.length > 0 && <section aria-label="Things to look at"><h3 className="ts-h">Worth a look</h3><ul className="ts-issues" data-kind="warn">{w.map((x, k) => <li key={k}>{x}</li>)}</ul></section>}
       {i.length > 0 && <section aria-label="Notes"><h3 className="ts-h">Good to know</h3><ul className="ts-issues">{i.map((x, k) => <li key={k}>{x}</li>)}</ul></section>}
     </Modal>
