@@ -151,16 +151,18 @@ export interface ReportStatusTeacher {
   name: string;
   email: string;
   schools: string[];
-  status: "submitted" | "missing" | "off";
+  /** "leave" = a working day under approved leave; "off" = not a working day (weekend, holiday, not assigned). */
+  status: ReportDayStatus;
   month_reported: number;
   month_expected: number;
   /** One entry per day of the month so far, day 1 first. */
-  register: ("submitted" | "missing" | "off")[];
+  register: ReportDayStatus[];
 }
+export type ReportDayStatus = "submitted" | "missing" | "leave" | "off";
 
 export interface ReportSubmissionStatus {
   date: string;
-  today: { submitted: number; missing: number; off: number };
+  today: { submitted: number; missing: number; leave: number; off: number };
   month: { reported: number; expected: number };
   teachers: ReportStatusTeacher[];
 }

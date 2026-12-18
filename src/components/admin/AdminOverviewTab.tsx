@@ -9,8 +9,8 @@ import { useSchoolPulse, useTeacherReportStatus, type ReportStatusTeacher, type 
 import "./overview/overview.css";
 
 const TODO_ICON: Record<string, LucideIcon> = { leaves: CalendarOff, "password-resets": KeyRound, "contact-submissions": MessageSquare, "inactive-schools": School };
-const STATUS_LABEL = { submitted: "Sent", missing: "Not sent", off: "Day off" } as const;
-const CELL_LABEL = { submitted: "report sent", missing: "no report", off: "not a working day" } as const;
+const STATUS_LABEL = { submitted: "Sent", missing: "Not sent", leave: "On leave", off: "Day off" } as const;
+const CELL_LABEL = { submitted: "report sent", missing: "no report", leave: "on leave", off: "not a working day" } as const;
 /** "Last sent 8 Dec" from the register, or a note that nothing came this month. */
 const lastSent = (t: ReportStatusTeacher, date: string) => {
   const i = t.register.lastIndexOf("submitted");
@@ -135,6 +135,11 @@ export default function AdminOverviewTab({
           ) : (
             <>
               <div className="ao-rep-today">
+                {rs.today.submitted + rs.today.missing === 0 ? (
+                  <p className="ao-rep-note">
+                    No one is expected to send a report today.{rs.today.leave > 0 && ` ${rs.today.leave} on leave.`}
+                  </p>
+                ) : (<>
                 <p className="ao-rep-big">
                   <b>{rs.today.submitted}</b>{` of ${rs.today.submitted + rs.today.missing} teachers sent today's report`}
                 </p>
@@ -142,10 +147,12 @@ export default function AdminOverviewTab({
                   {rs.today.missing === 0
                     ? "Everyone working today has sent theirs."
                     : `${rs.today.missing} still to send. Reports sent before 8 pm count toward attendance.`}
+                  {rs.today.leave > 0 && ` ${rs.today.leave} on leave today.`}
                 </p>
                 <span className="sd-meter" data-t={rs.today.missing > 0 ? "low" : undefined}>
                   <i style={{ "--p": `${pct(rs.today.submitted, rs.today.submitted + rs.today.missing)}%` } as React.CSSProperties} />
                 </span>
+                </>)}
                 <p className="ao-rep-note">
                   This month: <b>{rs.month.reported} of {rs.month.expected}</b> working days have a report ({pct(rs.month.reported, rs.month.expected)}%).
                 </p>
@@ -188,6 +195,7 @@ export default function AdminOverviewTab({
               <p className="ao-rep-key" aria-hidden="true">
                 <span><i data-s="submitted" />Report sent</span>
                 <span><i data-s="missing" />No report</span>
+                <span><i data-s="leave" />On leave</span>
                 <span><i data-s="off" />Not a working day</span>
                 <span><i data-s="off" data-today />Today</span>
               </p>
