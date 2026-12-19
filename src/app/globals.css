@@ -156,6 +156,13 @@ section, main, article, aside {
 }
 @keyframes ym-line { from { transform: translateY(105%); } }
 @keyframes ym-rise { from { transform: translateY(12px); } } /* slide only: a fade made PageSpeed sample half-transparent text and fail contrast */
+/* Hero car loading: the live scene's empty floor, measured from its render (narrow camera on
+   tablets, wide camera from lg), shown until three.js draws the road over it. Re-measure if the
+   hero camera or fog changes. */
+.ym-track { background: linear-gradient(#fff 26%, #f6f6f7 48%, #f1f2f3 58%); }
+@media (min-width: 1024px) and (min-aspect-ratio: 6/5) {
+  .ym-track { background: linear-gradient(#fff 47%, #f5f6f6 60%, #f0f1f2 68%); }
+}
 /* Project picker auto-tour: the active option's timer bar. */
 @keyframes ym-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .ym-progress { transform-origin: left; animation: ym-progress var(--ym-tour, 4500ms) linear both; }

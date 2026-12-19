@@ -1064,23 +1064,15 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
   const viewRef = useRef<(delta: number | null) => void>(() => {});
   const [turned, setTurned] = useState(false); // has the visitor turned the view yet?
   const [apart, setApart] = useState(false);
-  const [warm, setWarm] = useState(false);
-  useEffect(() => {
-    let live = true;
-    warmCarBody().then(() => live && setWarm(true));
-    return () => {
-      live = false;
-    };
-  }, []);
-
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount || !warm) return;
+    if (!mount) return;
     // The scene is built in steps, with a breather before each heavy part (lighting, race shell, wheels),
     // so no single task freezes the page for long. Unmounting mid-build frees whatever was made so far.
     // (The body below keeps its old indentation to keep this change small.)
     let cancelled = false;
     let teardown = () => {};
+    let road: HTMLCanvasElement | undefined; // the road frame, shown while the car is built
     void (async () => {
     // Reduced motion, or the browser's data saver: a still car rather than a continuous drive.
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
@@ -1099,6 +1091,7 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.domElement.style.display = "block";
+    renderer.domElement.style.position = "relative"; // above the road frame (below)
     // Hidden until the first frame, then faded in (no still covers it on desktop).
     renderer.domElement.style.opacity = "0";
     renderer.domElement.style.transition = "opacity 200ms ease-out";
@@ -1112,6 +1105,7 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
     const breathe = async () => {
       await new Promise<void>((r) => setTimeout(r, 0));
       if (!cancelled) return false;
+      road?.remove();
       disposables.forEach((d) => d.dispose());
       renderer.dispose();
       renderer.domElement.remove();
@@ -1146,29 +1140,10 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
     rim.position.set(5, 3, -6);
     scene.add(rim);
 
-    const bronze = keep(new THREE.MeshStandardMaterial({ color: 0xa8834a, metalness: 1, roughness: 0.3 }));
-    const amber = keep(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }));
-    // Plain see-through, not `transmission`: that renders the whole scene a second time every frame.
-    const acrylic = keep(new THREE.MeshStandardMaterial({ color: 0xcfe0ff, roughness: 0.12, transparent: true, opacity: 0.55 }));
-    const yellow = keep(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38 }));
-    const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 }));
-    const rubberDeep = keep(new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.95 }));
-    const silver = keep(new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 1, roughness: 0.2 }));
-    const disc = keep(new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 1, roughness: 0.42 }));
-    const brass = keep(new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 1, roughness: 0.3 }));
-    const blackPlastic = keep(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
-    const gold = keep(new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 1, roughness: 0.28 }));
-    const pcbEdge = keep(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 }));
-    const pcbPlain = keep(new THREE.MeshStandardMaterial({ color: PCB, roughness: 0.45 }));
-    const pcbTop = keep(new THREE.MeshStandardMaterial({ map: keep(boardTop()), roughness: 0.4 }));
-    const caliper = keep(new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3 }));
-    const headlight = keep(new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-    const tail = keep(new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    const cellWrap = keep(new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.3 }));
-
     if (await breathe()) return;
     // The test arena. The car stays put; the arena slides past it along the track.
     const track = new THREE.Group();
+    track.rotation.y = FORWARD_YAW; // as draw() sets it, so the road frame matches the first full frame
     scene.add(track);
     const floorTex = keep(floorTexture());
     const floor = mesh(new THREE.PlaneGeometry(60, 60), keep(new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.42, metalness: 0 })));
@@ -1196,10 +1171,103 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
         parts.forEach((g) => g.dispose());
         const m = new THREE.InstancedMesh(seg, wallMat, 12);
         m.frustumCulled = false; // the segments move every frame
+        for (let i = 0; i < 12; i++) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, i * 4 - 16)); // where draw() puts them at the start, for the road frame
         track.add(m);
         walls.push({ m, x });
       }
     }
+
+    // Phones and tablets: the stage fills the whole hero, behind the copy. The car is framed in the
+    // room below the copy, seen from high and far with the camera aimed ahead of it, so the road
+    // and the obstacles it dodges are in view. While it comes apart the camera eases back to it.
+    let narrowStage = false;
+    let narrowDist = 30;
+    const AHEAD = new THREE.Vector3(Math.sin(FORWARD_YAW), 0, Math.cos(FORWARD_YAW)).multiplyScalar(2.2);
+    const frameNarrow = (k: number) => {
+      const dist = narrowDist * (1 + 0.15 * k);
+      camera.position.set(0.6, dist * (0.48 - 0.12 * k), dist);
+      camera.lookAt(AHEAD.x * (1 - k), 0.5 + 1.4 * k, AHEAD.z * (1 - k));
+    };
+    // The exploded-view tags' viewport size and box dimensions, cached here and only remeasured on
+    // resize — not every animation frame. Reading clientWidth/offsetWidth inside the render loop
+    // (as this used to) forces a synchronous layout on every frame, interleaved with the transform
+    // writes right after: textbook layout thrashing, and continuous since this loop runs the whole
+    // time the hero is on screen. That's what a real-device Timeline recording caught as constant
+    // Layout/Style-Recalculate activity.
+    let stageW = 0;
+    let stageH = 0;
+    let labelSizes: { w: number; h: number }[] = [];
+    const remeasureLabels = () => {
+      labelSizes = labelRefs.current.map((el) => (el ? { w: el.offsetWidth, h: el.offsetHeight } : { w: 0, h: 0 }));
+    };
+    const resize = () => {
+      const w = mount.clientWidth || 1;
+      const h = mount.clientHeight || 1;
+      stageW = w;
+      stageH = h;
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = "100%";
+      renderer.domElement.style.height = "100%";
+      camera.aspect = w / h;
+      // Desktop: the car sits right of the headline. Phones and tablets: it sits centred below
+      // the copy, with the camera brought in so it fills the stage.
+      const wide = camera.aspect > 1.2 && window.innerWidth >= 1024;
+      narrowStage = !wide;
+      if (wide) {
+        camera.position.set(0.6, 13.6 * 0.3, 13.6);
+        camera.lookAt(0, 1.75, 0);
+        camera.setViewOffset(w, h, -w * 0.2, -h * 0.03, w, h); // the car sits right of the headline
+        scene.fog = new THREE.Fog(0xffffff, 13, 30);
+      } else {
+        // About 8.5 units of road across the width, wherever the stage's height ends up.
+        narrowDist = 8.5 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+        frameNarrow(0);
+        // Centre the car in the room below the copy (the spacer in YugmindsSite's hero).
+        const room = w < 640 ? Math.min(w, 500) : Math.min(w * 0.72, 600);
+        camera.setViewOffset(w, h, 0, -(h - room * 0.55 - h / 2), w, h);
+        scene.fog = new THREE.Fog(0xffffff, narrowDist * 0.9, narrowDist * 2.1);
+      }
+      camera.updateProjectionMatrix();
+    };
+
+    // The road first: the empty arena is drawn once now, before the car (most of the build) exists,
+    // and copied to a plain canvas under the WebGL one. The full scene's first frame then fades in
+    // over it; the road's pixels match, so only the car appears.
+    resize();
+    await renderer.compileAsync(scene, camera).catch(() => undefined);
+    if (await breathe()) return;
+    renderer.render(scene, camera);
+    road = document.createElement("canvas");
+    road.width = renderer.domElement.width;
+    road.height = renderer.domElement.height;
+    road.getContext("2d")?.drawImage(renderer.domElement, 0, 0);
+    road.setAttribute("aria-hidden", "true");
+    road.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 200ms ease-out";
+    mount.prepend(road);
+    requestAnimationFrame(() => road && (road.style.opacity = "1"));
+    performance.mark("ym-hero-road");
+    if (await breathe()) return;
+    await warmCarBody(); // the body's shared geometry, a step at a time
+
+    const bronze = keep(new THREE.MeshStandardMaterial({ color: 0xa8834a, metalness: 1, roughness: 0.3 }));
+    const amber = keep(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }));
+    // Plain see-through, not `transmission`: that renders the whole scene a second time every frame.
+    const acrylic = keep(new THREE.MeshStandardMaterial({ color: 0xcfe0ff, roughness: 0.12, transparent: true, opacity: 0.55 }));
+    const yellow = keep(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38 }));
+    const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 }));
+    const rubberDeep = keep(new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.95 }));
+    const silver = keep(new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 1, roughness: 0.2 }));
+    const disc = keep(new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 1, roughness: 0.42 }));
+    const brass = keep(new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 1, roughness: 0.3 }));
+    const blackPlastic = keep(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
+    const gold = keep(new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 1, roughness: 0.28 }));
+    const pcbEdge = keep(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 }));
+    const pcbPlain = keep(new THREE.MeshStandardMaterial({ color: PCB, roughness: 0.45 }));
+    const pcbTop = keep(new THREE.MeshStandardMaterial({ map: keep(boardTop()), roughness: 0.4 }));
+    const caliper = keep(new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3 }));
+    const headlight = keep(new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+    const tail = keep(new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    const cellWrap = keep(new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.3 }));
 
     const car = new THREE.Group(); // position and heading
     scene.add(car);
@@ -1566,58 +1634,6 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
     });
     const tmpM = new THREE.Matrix4();
 
-    // Phones and tablets: the stage fills the whole hero, behind the copy. The car is framed in the
-    // room below the copy, seen from high and far with the camera aimed ahead of it, so the road
-    // and the obstacles it dodges are in view. While it comes apart the camera eases back to it.
-    let narrowStage = false;
-    let narrowDist = 30;
-    const AHEAD = new THREE.Vector3(Math.sin(FORWARD_YAW), 0, Math.cos(FORWARD_YAW)).multiplyScalar(2.2);
-    const frameNarrow = (k: number) => {
-      const dist = narrowDist * (1 + 0.15 * k);
-      camera.position.set(0.6, dist * (0.48 - 0.12 * k), dist);
-      camera.lookAt(AHEAD.x * (1 - k), 0.5 + 1.4 * k, AHEAD.z * (1 - k));
-    };
-    // The exploded-view tags' viewport size and box dimensions, cached here and only remeasured on
-    // resize — not every animation frame. Reading clientWidth/offsetWidth inside the render loop
-    // (as this used to) forces a synchronous layout on every frame, interleaved with the transform
-    // writes right after: textbook layout thrashing, and continuous since this loop runs the whole
-    // time the hero is on screen. That's what a real-device Timeline recording caught as constant
-    // Layout/Style-Recalculate activity.
-    let stageW = 0;
-    let stageH = 0;
-    let labelSizes: { w: number; h: number }[] = [];
-    const remeasureLabels = () => {
-      labelSizes = labelRefs.current.map((el) => (el ? { w: el.offsetWidth, h: el.offsetHeight } : { w: 0, h: 0 }));
-    };
-    const resize = () => {
-      const w = mount.clientWidth || 1;
-      const h = mount.clientHeight || 1;
-      stageW = w;
-      stageH = h;
-      renderer.setSize(w, h, false);
-      renderer.domElement.style.width = "100%";
-      renderer.domElement.style.height = "100%";
-      camera.aspect = w / h;
-      // Desktop: the car sits right of the headline. Phones and tablets: it sits centred below
-      // the copy, with the camera brought in so it fills the stage.
-      const wide = camera.aspect > 1.2 && window.innerWidth >= 1024;
-      narrowStage = !wide;
-      if (wide) {
-        camera.position.set(0.6, 13.6 * 0.3, 13.6);
-        camera.lookAt(0, 1.75, 0);
-        camera.setViewOffset(w, h, -w * 0.2, -h * 0.03, w, h); // the car sits right of the headline
-        scene.fog = new THREE.Fog(0xffffff, 13, 30);
-      } else {
-        // About 8.5 units of road across the width, wherever the stage's height ends up.
-        narrowDist = 8.5 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
-        frameNarrow(0);
-        // Centre the car in the room below the copy (the spacer in YugmindsSite's hero).
-        const room = w < 640 ? Math.min(w, 500) : Math.min(w * 0.72, 600);
-        camera.setViewOffset(w, h, 0, -(h - room * 0.55 - h / 2), w, h);
-        scene.fog = new THREE.Fog(0xffffff, narrowDist * 0.9, narrowDist * 2.1);
-      }
-      camera.updateProjectionMatrix();
-    };
 
     // The obstacle avoider, as kids program it: cruise, see something, stop,
     // back up, look left and right, go round the clear side.
@@ -2113,11 +2129,13 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
         kick();
         performance.mark("ym-hero-first-frame");
         renderer.domElement.style.opacity = "1";
+        window.setTimeout(() => road?.remove(), 300); // covered once the fade ends
         window.dispatchEvent(new Event("ym:hero-ready"));
       });
 
     teardown = () => {
       disposed = true;
+      road?.remove();
       cancelAnimationFrame(raf);
       io.disconnect();
       ro.disconnect();
@@ -2140,7 +2158,7 @@ export function HeroRobot({ className = "", children }: { className?: string; ch
       cancelled = true;
       teardown();
     };
-  }, [warm]);
+  }, []);
 
   const toggle = () => {
     const next = !apart;

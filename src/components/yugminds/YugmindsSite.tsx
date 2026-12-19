@@ -374,6 +374,27 @@ function DrivePrompt() {
   );
 }
 
+/* True `ms` after the car's first live frame (HeroRobot marks it and fires `ym:hero-ready`). */
+function useAfterHeroFrame(ms: number) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    let t: number | undefined;
+    const go = () => { t = window.setTimeout(() => setDone(true), ms); };
+    if (performance.getEntriesByName("ym-hero-first-frame").length) go();
+    else window.addEventListener("ym:hero-ready", go, { once: true });
+    return () => { window.removeEventListener("ym:hero-ready", go); window.clearTimeout(t); };
+  }, [ms]);
+  return done;
+}
+
+/* Tablet and desktop, while three.js loads: the scene's floor tone (same gradient as the live
+   floor), so the stage isn't bare white before HeroRobot draws the road over it, then the car.
+   It sits under the canvases and unmounts once the car is in. Phones use HeroPoster. */
+function HeroTrack() {
+  if (useAfterHeroFrame(300)) return null;
+  return <div aria-hidden className="ym-track pointer-events-none absolute inset-0 hidden sm:block" />;
+}
+
 /* Phones only: the car's very first frame, rendered once from the live scene (same camera, same
    pixels) and shipped as a still, so the phone stage (and its LCP) is not blank while three.js and
    the car load. It sits above the canvas and fades out once the live scene has drawn that frame.
@@ -381,20 +402,8 @@ function DrivePrompt() {
    just fades in (HeroRobot). If WebGL never starts, the still simply stays. Re-capture it from the
    canvas at `ym:hero-ready` (canvas.toDataURL) whenever the hero's camera or car changes. */
 function HeroPoster() {
-  const [fading, setFading] = useState(false);
-  const [gone, setGone] = useState(false);
-  useEffect(() => {
-    const fade = () => {
-      setFading(true);
-      window.setTimeout(() => setGone(true), 700);
-    };
-    if (performance.getEntriesByName("ym-hero-first-frame").length) {
-      fade();
-      return;
-    }
-    window.addEventListener("ym:hero-ready", fade, { once: true });
-    return () => window.removeEventListener("ym:hero-ready", fade);
-  }, []);
+  const fading = useAfterHeroFrame(0);
+  const gone = useAfterHeroFrame(700);
   if (gone) return null;
   return (
     <>
@@ -466,6 +475,7 @@ function Hero() {
       <div aria-hidden className="h-[min(100vw,500px)] sm:h-[min(72vw,600px)] lg:hidden" />
       {/* Phones and tablets drive themselves (no controls there); desktop with a mouse is drivable. */}
       <div className={HERO_STAGE}>
+        <HeroTrack />
         {heroReady && (
           <HeroRobot className="h-full w-full">
             <DrivePrompt />
