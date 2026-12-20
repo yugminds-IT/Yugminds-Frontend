@@ -164,16 +164,17 @@ export function LeadBot() {
   const [engaged, setEngaged] = useState(false); // stops the attention cue once they've interacted
   const [nudge, setNudge] = useState(false);
   const [onForm, setOnForm] = useState(false); // the brief form is on screen: don't talk over it
-  // The hero has its own car and controls in that corner; the robot arrives once you scroll past it.
+  // The hero and the divisions car both use that corner; the robot arrives once you scroll past the divisions section.
   const [onHero, setOnHero] = useState(true);
   useEffect(() => {
-    const hero = document.getElementById("top");
-    if (!hero) {
+    const gate = document.getElementById("divisions") ?? document.getElementById("top");
+    if (!gate) {
       setOnHero(false); // pages without the hero
       return;
     }
-    const io = new IntersectionObserver(([en]) => setOnHero(en.isIntersecting), { rootMargin: "-35% 0px 0px 0px" }); // gone once its bottom passes the top third
-    io.observe(hero);
+    // hidden while the section is on screen or still below; shown once its bottom passes the top third
+    const io = new IntersectionObserver(([en]) => setOnHero(en.isIntersecting || en.boundingClientRect.top > 0), { rootMargin: "-35% 0px 0px 0px" });
+    io.observe(gate);
     return () => io.disconnect();
   }, []);
 
@@ -185,9 +186,10 @@ export function LeadBot() {
     return () => io.disconnect();
   }, []);
   const [topic, setTopic] = useState("");
+  const [note, setNote] = useState(""); // only asked for "Something else"
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ topic?: string; name?: string; phone?: string }>({});
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
   const [failMsg, setFailMsg] = useState("");
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -314,14 +316,16 @@ export function LeadBot() {
     e.preventDefault();
     const digits = phone.replace(/[\s()-]/g, "").replace(/^\+91/, "");
     const errs: typeof errors = {};
+    if (!topic) errs.topic = "Choose what it's about.";
     if (!name.trim()) errs.name = "Enter your name.";
     if (!/^[6-9]\d{9}$/.test(digits)) errs.phone = "Enter a 10-digit mobile number, like 98765 43210.";
     setErrors(errs);
+    if (errs.topic) return panelRef.current?.querySelector<HTMLInputElement>('input[name="leadbot-topic"]')?.focus();
     if (errs.name) return nameRef.current?.focus();
     if (errs.phone) return panelRef.current?.querySelector<HTMLInputElement>("#leadbot-phone")?.focus();
     setState("sending");
     try {
-      await commonApi.callback({ name: name.trim(), phone: digits, topic: topic || "Not given" });
+      await commonApi.callback({ name: name.trim(), phone: digits, topic, details: [topic === "Something else" ? note.trim() : "", `Sent from ${window.location.pathname}`].filter(Boolean).join(". "), source: "yugminds" });
       setState("sent");
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status;
@@ -377,14 +381,31 @@ export function LeadBot() {
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {TOPICS.map((t) => (
                     <label key={t} className="cursor-pointer">
-                      <input type="radio" name="leadbot-topic" value={t} checked={topic === t} onChange={() => setTopic(t)} className="peer sr-only" />
-                      <span className="inline-flex min-h-9 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 transition-colors hover:border-ym-blue peer-checked:border-ym-blue peer-checked:bg-ym-blue peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-ym-blue peer-focus-visible:ring-offset-1">
+                      <input type="radio" name="leadbot-topic" value={t} checked={topic === t} onChange={() => { setTopic(t); setErrors((e) => ({ ...e, topic: undefined })); }} data-invalid={!!errors.topic} aria-describedby={errors.topic ? "leadbot-topic-err" : undefined} className="peer sr-only" />
+                      <span className="inline-flex min-h-9 items-center rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 transition-colors hover:border-ym-blue peer-data-[invalid=true]:border-red-500 peer-checked:border-ym-blue peer-checked:bg-ym-blue peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-ym-blue peer-focus-visible:ring-offset-1">
                         {t}
                       </span>
                     </label>
                   ))}
                 </div>
+                {errors.topic && <p id="leadbot-topic-err" className="mt-1 text-sm font-semibold text-red-600">{errors.topic}</p>}
               </fieldset>
+              {topic === "Something else" && (
+                <div>
+                  <label htmlFor="leadbot-note" className="text-sm font-semibold">
+                    Tell us in a line <span className="font-normal text-slate-500">(optional)</span>
+                  </label>
+                  <input
+                    id="leadbot-note"
+                    value={note}
+                    maxLength={200}
+                    enterKeyHint="next"
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="e.g. a drone for crop spraying"
+                    className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2.5 outline-none focus:border-ym-blue focus:ring-2 focus:ring-ym-blue/30"
+                  />
+                </div>
+              )}
               <div>
                 <label htmlFor="leadbot-name" className="text-sm font-semibold">
                   Your name

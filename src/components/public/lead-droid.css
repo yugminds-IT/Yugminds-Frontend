@@ -310,6 +310,7 @@
 }
 .ld-chip:hover span { border-color: var(--rh-ink-soft); color: var(--rh-ink); }
 .ld-chip:active span { transform: scale(0.97); }
+.ld-chip input[data-invalid="true"] + span { border-color: #dc2626; }
 .ld-chip input:checked + span { background: var(--rh-ink); border-color: var(--rh-ink); color: var(--rh-paper); }
 .ld-chip input:focus-visible + span { outline: 3px solid var(--rh-focus); outline-offset: 2px; }
 

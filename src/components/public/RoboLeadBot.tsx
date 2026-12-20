@@ -68,9 +68,10 @@ export default function RoboLeadBot() {
   const [quiet, setQuiet] = useState(false); // the closing call to action or the footer is on screen
   const [topic, setTopic] = useState("");
   const [age, setAge] = useState("");
+  const [note, setNote] = useState(""); // only asked for "Something else"
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ topic?: string; name?: string; phone?: string }>({});
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
   const [failMsg, setFailMsg] = useState("");
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -198,15 +199,17 @@ export default function RoboLeadBot() {
     e.preventDefault();
     const digits = phone.replace(/[\s()-]/g, "").replace(/^\+91/, "");
     const errs: typeof errors = {};
+    if (!topic) errs.topic = "Choose what it's about.";
     if (!name.trim()) errs.name = "Enter your name.";
     if (!/^[6-9]\d{9}$/.test(digits)) errs.phone = "Enter a 10-digit mobile number, like 98765 43210.";
     setErrors(errs);
+    if (errs.topic) return panelRef.current?.querySelector<HTMLInputElement>('input[name="rc-lead-topic"]')?.focus();
     if (errs.name) return nameRef.current?.focus();
     if (errs.phone) return panelRef.current?.querySelector<HTMLInputElement>("#rc-lead-phone")?.focus();
     setState("sending");
     try {
-      const about = `RoboCoders: ${topic || "Not given"}${age && !school ? `, child aged ${age}` : ""}`;
-      await commonApi.callback({ name: name.trim(), phone: digits, topic: about });
+      const details = [age && !school ? `Child aged ${age}` : "", topic === "Something else" ? note.trim() : "", `Sent from ${window.location.pathname}`].filter(Boolean).join(". ");
+      await commonApi.callback({ name: name.trim(), phone: digits, topic, details, source: "robocoders" });
       setState("sent");
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status;
@@ -249,12 +252,19 @@ export default function RoboLeadBot() {
                 <div className="ld-chips">
                   {TOPICS.map((t) => (
                     <label key={t} className="ld-chip">
-                      <input type="radio" name="rc-lead-topic" value={t} checked={topic === t} onChange={() => setTopic(t)} />
+                      <input type="radio" name="rc-lead-topic" value={t} checked={topic === t} onChange={() => { setTopic(t); setErrors((e) => ({ ...e, topic: undefined })); }} data-invalid={!!errors.topic} aria-describedby={errors.topic ? "rc-lead-topic-err" : undefined} />
                       <span>{t}</span>
                     </label>
                   ))}
                 </div>
+                {errors.topic && <p id="rc-lead-topic-err" className="ld-err">{errors.topic}</p>}
               </fieldset>
+              {topic === "Something else" && (
+                <div>
+                  <label htmlFor="rc-lead-note" className="ld-label">Tell us in a line <span className="ld-opt">(optional)</span></label>
+                  <input id="rc-lead-note" className="ld-input" value={note} maxLength={200} enterKeyHint="next" onChange={(e) => setNote(e.target.value)} placeholder="e.g. a coding club for my apartment" />
+                </div>
+              )}
               {!school && (
                 <fieldset>
                   <legend>Child&apos;s age <span className="ld-opt">(optional)</span></legend>

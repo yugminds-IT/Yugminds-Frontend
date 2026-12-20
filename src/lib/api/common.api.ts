@@ -62,7 +62,7 @@ export const commonApi = {
   },
 
   /** Call-back request from the YugMinds site assistant */
-  callback: (data: { name: string; phone: string; topic: string }) =>
+  callback: (data: { name: string; phone: string; topic: string; details?: string; source?: 'yugminds' | 'robocoders' }) =>
     apiClient.post('/contact/callback', data),
 
   /** Public logos */
