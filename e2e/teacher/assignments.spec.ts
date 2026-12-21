@@ -36,7 +36,7 @@ test.describe('Teacher — Assignments', () => {
     const drawer = page.getByRole('dialog', { name: 'New assignment' });
     await expect(drawer).toBeVisible();
     await drawer.locator('#as-title').fill(uniqueTitle);
-    await drawer.locator('#as-subject').fill('QA E2E Subject');
+    await drawer.locator('#as-subject').selectOption('Other');
     await drawer.getByRole('button', { name: 'Next', exact: true }).click();
     // Audience: "Entire school" is on by default.
     await drawer.getByRole('button', { name: 'Next', exact: true }).click();
@@ -99,5 +99,37 @@ test.describe('Teacher — Assignments', () => {
     const submission = studentAssignmentBody?.submission as { status?: string; score?: number } | null;
     expect(submission?.status, 'student\'s own submission should read as graded').toBe('graded');
     expect(submission?.score, 'student\'s own submission should reflect the score the teacher entered').toBe(8);
+  });
+
+  test('a question typed but not yet added is still saved when the teacher clicks Create', async ({ page }) => {
+    const uniqueTitle = `QA E2E Draft Question ${Date.now()}`;
+    const questionText = `QA unsaved draft question ${Date.now()}`;
+
+    const listResponse = page.waitForResponse(
+      (res) => res.url().includes('/teacher/assignments?') && res.request().method() === 'GET',
+    );
+    await page.goto('/lms/teacher/assignments');
+    await listResponse;
+
+    await page.getByRole('button', { name: 'New assignment' }).first().click();
+    const drawer = page.getByRole('dialog', { name: 'New assignment' });
+    await drawer.locator('#as-title').fill(uniqueTitle);
+    await drawer.locator('#as-subject').selectOption('Other');
+    await drawer.getByRole('button', { name: 'Next', exact: true }).click();
+    await drawer.getByRole('button', { name: 'Next', exact: true }).click();
+
+    // Fill the composer but never click "Add question" (the bug: this was dropped).
+    await drawer.getByPlaceholder('Enter the question').fill(questionText);
+    await drawer.getByPlaceholder('Option A').fill('Right');
+    await drawer.getByPlaceholder('Option B').fill('Wrong');
+    await drawer.getByLabel('Mark option A as correct').click();
+
+    const createResponse = page.waitForResponse(
+      (res) => res.url().endsWith('/teacher/assignments') && res.request().method() === 'POST',
+    );
+    await drawer.getByRole('button', { name: 'Create assignment' }).click();
+    const createRes = await createResponse;
+    expect(createRes.ok(), await createRes.text()).toBeTruthy();
+    expect(JSON.stringify(createRes.request().postDataJSON())).toContain(questionText);
   });
 });

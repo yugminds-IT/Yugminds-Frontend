@@ -91,6 +91,26 @@ export default function AssignmentFormDrawer({
   onSubmit,
 }: Props) {
   const [step, setStep] = useState<WizardStep>(1);
+  const flushDraftRef = useRef<(() => "none" | "saved" | "invalid") | null>(null);
+  const [submitAfterFlush, setSubmitAfterFlush] = useState(false);
+
+  // A flushed draft lands in parent state next render; submit only then so
+  // onSubmit reads the questions list that includes it.
+  useEffect(() => {
+    if (!submitAfterFlush) return;
+    setSubmitAfterFlush(false);
+    onSubmit();
+  }, [submitAfterFlush, onSubmit]);
+
+  const handleSubmit = () => {
+    const draft = step === 3 ? flushDraftRef.current?.() ?? "none" : "none";
+    if (draft === "invalid") {
+      toast.warning("The question in the form isn't added yet. Finish it or clear it, then try again.");
+      return;
+    }
+    if (draft === "saved") setSubmitAfterFlush(true);
+    else onSubmit();
+  };
   const snapshotRef = useRef<{
     payload: CreatePayload;
     builder: BuilderAssignment | null;
@@ -440,6 +460,7 @@ export default function AssignmentFormDrawer({
                   disabled={questionsLocked}
                   lockMessage={questionsLocked ? questionsLockMessage : undefined}
                   variant="inline"
+                  draftFlushRef={flushDraftRef}
                 />
               </div>
             </div>
@@ -454,7 +475,7 @@ export default function AssignmentFormDrawer({
             {step < 3 ? (
               <button type="button" className="sd-btn sd-btn--amber" onClick={goNext} disabled={nextDisabled}>Next<ChevronRight aria-hidden="true" /></button>
             ) : (
-              <button type="button" className="sd-btn sd-btn--amber" onClick={onSubmit} disabled={loading || !canSubmit}>
+              <button type="button" className="sd-btn sd-btn--amber" onClick={handleSubmit} disabled={loading || !canSubmit}>
                 {loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : mode === "edit" ? <Check aria-hidden="true" /> : <Send aria-hidden="true" />}
                 {mode === "edit"
                   ? loading ? "Saving" : extraSchoolsOnEdit ? `Save and copy to ${extraSchoolsOnEdit} ${extraSchoolsOnEdit === 1 ? "school" : "schools"}` : "Save changes"

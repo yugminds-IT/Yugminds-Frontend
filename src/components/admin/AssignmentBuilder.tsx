@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -82,6 +82,9 @@ interface AssignmentBuilderProps {
    * Parent must pre-seed `assignment` (non-null).
    */
   variant?: "chapter" | "inline";
+  /** Inline only: the parent calls this before submitting so a typed but
+   * not-yet-added question is saved instead of silently dropped. */
+  draftFlushRef?: MutableRefObject<(() => "none" | "saved" | "invalid") | null>;
 }
 
 export function AssignmentBuilder({
@@ -93,6 +96,7 @@ export function AssignmentBuilder({
   lockMessage,
   embedded = false,
   variant = "chapter",
+  draftFlushRef,
 }: AssignmentBuilderProps) {
   const isInline = variant === "inline";
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -452,6 +456,23 @@ export function AssignmentBuilder({
     setLastAddedQuestionId(wasEdit ? null : savedId);
     closeQuestionDialog();
   };
+
+  useEffect(() => {
+    if (!draftFlushRef) return;
+    draftFlushRef.current = () => {
+      if (!isInline || disabled) return "none";
+      const f = questionFormData;
+      const hasDraft =
+        !!f.question_text.trim() ||
+        !!f.correct_answer.trim() ||
+        f.options.some((o) => o.trim());
+      if (!hasDraft) return "none";
+      if (!persistQuestion()) return "invalid";
+      // Clear the composer so a failed submit + retry can't add it twice.
+      resetFormKeepType();
+      return "saved";
+    };
+  });
 
   useEffect(() => {
     if (!lastAddedQuestionId) return;
@@ -1083,7 +1104,7 @@ export function AssignmentBuilder({
                     <p className="text-[11px] text-gray-500 mt-0.5">
                       {editingQuestion
                         ? "Update this question, or cancel to add a new one."
-                        : `Saves instantly. ${remainingForNew} mark${remainingForNew === 1 ? "" : "s"} left of ${assignment.max_score}. ⌘/Ctrl+Enter to add.`}
+                        : `Click Add question to save it. ${remainingForNew} mark${remainingForNew === 1 ? "" : "s"} left of ${assignment.max_score}. ⌘/Ctrl+Enter to add.`}
                     </p>
                   </div>
                 </div>

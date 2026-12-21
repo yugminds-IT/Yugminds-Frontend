@@ -116,7 +116,7 @@ export async function createQaFixture(): Promise<QaFixture> {
           {
             school_id: schoolId,
             grade_sections_assigned: [{ grade, sections: [teacherSections[i]] }],
-            subjects: ['General'],
+            subjects: ['Other'],
           },
         ],
       }),
